@@ -74,3 +74,43 @@ overall       ml 13138 40.91  23.32 62.06 -27.76
 ML MAE losses vs Baseline: None
 
 Total 4-seed benchmark time: 72.08s
+
+# Refusal Evaluation (4 Seeds: 42, 101, 202, 303)
+Command: `PYTHONPATH=src python -m trustprice.bench_refusal`
+
+=== REFUSAL SEED 42 ===
+       period    n  refused_n  refusal_rate  all_mae  accepted_mae  refused_mae  random_accepted_mae  error_reduction_vs_random  accepted_cov90  refused_cov90  accepted_width90
+      overall 1648        918        0.5570    34.40         17.00        48.24                34.67                      17.67          0.8370         0.8627             65.15
+before_stress  411         83        0.2019    16.22         13.68        26.26                16.30                       2.61          0.8933         0.9036             59.62
+during_stress  603        547        0.9071    57.54         34.78        59.87                56.59                      21.81          0.5893         0.8391             86.60
+ after_stress  634        288        0.4543    24.17         17.27        32.46                24.10                       6.82          0.8237         0.8958             66.91
+--- Refusal Curve (seed=42) ---
+ refusal_rate  accepted_n  accepted_mae  accepted_cov90  accepted_width90
+       0.0000        1648         34.40          0.8513            221.18
+       0.0498        1566         31.11          0.8436            168.47
+       0.1001        1483         29.53          0.8348            142.61
+       0.2002        1318         26.66          0.8194            107.78
+       0.2998        1154         24.51          0.8024             85.98
+       0.3999         989         22.07          0.7958             72.27
+       0.5000         824         19.20          0.7985             62.07
+
+=== REFUSAL SEED 101 ===
+       period    n  refused_n  refusal_rate  all_mae  accepted_mae  refused_mae  random_accepted_mae  error_reduction_vs_random  accepted_cov90  refused_cov90  accepted_width90
+      overall 2034        323        0.1588    17.64         15.90        26.85                17.68                       1.78          0.8849         0.9536             64.59
+before_stress  515         47        0.0913    14.41         13.55        22.98                14.48                       0.92          0.9060         0.9362             64.33
+during_stress  717        173        0.2413    22.73         20.35        30.21                22.64                       2.30          0.8456         0.9595             70.50
+ after_stress  802        103        0.1284    15.16         14.01        22.97                15.24                       1.23          0.9013         0.9515             60.17
+
+=== REFUSAL SEED 202 ===
+       period    n  refused_n  refusal_rate  all_mae  accepted_mae  refused_mae  random_accepted_mae  error_reduction_vs_random  accepted_cov90  refused_cov90  accepted_width90
+      overall 1828       1053        0.5760    21.00         16.25        24.49                20.81                       4.56          0.8503         0.8851             50.00
+before_stress  464        126        0.2716    14.95         13.65        18.41                14.94                       1.28          0.8964         0.9365             47.63
+during_stress  638        481        0.7539    29.54         26.27        30.61                28.52                       2.25          0.6879         0.8482             55.52
+ after_stress  726        446        0.6143    17.36         13.78        19.61                17.33                       3.56          0.8857         0.9103             49.76
+
+=== REFUSAL SEED 303 ===
+       period    n  refused_n  refusal_rate  all_mae  accepted_mae  refused_mae  random_accepted_mae  error_reduction_vs_random  accepted_cov90  refused_cov90  accepted_width90
+      overall 2308       1356        0.5875    33.62         16.73        45.47                33.45                      16.72          0.8634         0.9100             59.41
+before_stress  573         89        0.1553    13.67         12.85        18.10                13.69                       0.83          0.8967         0.9438             46.82
+during_stress  800        718        0.8975    59.88         37.33        62.46                60.40                      23.07          0.5244         0.9136             78.99
+ after_stress  935        549        0.5872    23.37         17.21        27.70                23.77                       6.56          0.8938         0.8998             71.03

@@ -57,6 +57,16 @@
 - **Observed vs. Hidden-Truth Coverage**: Observed test trades include microstructure noise ($\sigma \in \{4, 12, 28\}$ bps, $1.8\times$ in stress) plus 2.5% outlier prints, whereas `evaluation_truth` is the noiseless underlying spread. Because conformal scores are calibrated on noisy observed trades, static intervals typically achieve slightly higher coverage on noiseless truth during normal periods.
 - **When the Coverage Guarantee Does Not Hold**: Finite-sample split conformal guarantees $\ge 1 - \alpha$ marginal coverage only under **exchangeability** between calibration and test samples. Under market regime shifts (the day `600–660` stress window, non-stationarity, or unrepresented credit shocks), exchangeability fails and static conformal fails under stress (`44.28%` observed / `40.45%` truth coverage at 90% on `seed=42`). ACI adapts over time from observed outcomes, but on the 4 seeds shown (`42, 101, 202, 303`) ACI still under-covers observed trades overall (`0.7640/0.8513/0.9114` on `seed=42`, `0.7974/0.8958/0.9440` on `101`, `0.7713/0.8704/0.9327` on `202`, `0.7916/0.8908/0.9428` on `303`), produces much wider intervals (`221.18` bps vs `77.61` static / `77.49` quantile at 90% on `seed=42`), and does not beat the uncalibrated quantile model on overall observed Winkler score for `seed=42` (`232.53` vs `202.65` at 80%, `296.52` vs `281.47` at 90%, `374.44` vs `365.74` at 95%).
 
+## Step 6: Refusal Policy, Valuation Passport & API
+
+- **Calibration-Only Thresholds & Explicit Decision Combination**: `RefusalThresholds` are derived strictly from `train` OOD feature statistics and `calibration` percentiles (`effective_comp_count`, `ood_distance`, `days_since_last_bond_trade` for `STALE_TRADE_HISTORY`, and 90% conformal width). Any review condition produces `MANUAL_REVIEW` (`price_status="INDICATIVE_ONLY"`), otherwise any caution condition produces `QUOTE_WITH_CAUTION`, otherwise `QUOTE`. Unbounded intervals (`INSUFFICIENT_CALIBRATION`) always return `null` bounds, `UNBOUNDED_INTERVAL`, and `MANUAL_REVIEW`.
+- **Single-Fit Startup Artifact & Frozen ACI State**: `eval_sample` trains and calibrates once on `seed=42` and saves a version-hashed artifact (`code_version_hash` over `src/trustprice/**/*.py`, since `.git` is excluded from Docker); the FastAPI lifespan loads it without retraining. `conformal_aci` serves only `aci_state_as_of_date` (`2025-12-30`) so it never uses future outcomes; historical dates use `conformal_static`.
+- **Upload & Output Safety**: `/api/batch` enforces the 2 MB size limit while streaming chunks and caps rows at 5,000; CSV CLI output escapes formula prefixes (`=`, `+`, `-`, `@`, tab, CR), and all JSON responses are checked for finite numbers.
+- **Refusal Behaviour & Limits**: On `seed=42`, the refusal rate is `55.7%` overall and `90.7%` during stress; accepted stress cases (`n=56`) have only `58.9%` coverage at 90% nominal. Refusal lowers error (`17.00` vs `34.67` random overall MAE; `34.78` vs `56.59` random in stress) but does not guarantee coverage.
+- **Artifact Trust Boundary**: The startup pickle artifact is created only by our own container (`eval_sample.py` / `TrustPriceEngine.load_or_build`) and is never loaded from user input; missing, corrupt, or stale (`code_version_hash` mismatch) artifacts trigger a safe rebuild.
+
+
+
 
 
 

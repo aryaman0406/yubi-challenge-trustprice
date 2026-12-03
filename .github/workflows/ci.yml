@@ -25,11 +25,12 @@ jobs:
 
           make run DOCKER_BUILD_FLAGS="--no-cache" DOCKER_RUN_FLAGS="-d --name trustprice-ci"
 
-          echo "Waiting for TrustPrice health endpoint..."
+          echo "Waiting for TrustPrice health endpoint (ready: true)..."
           ready=0
           for i in $(seq 1 150); do
-            if curl -fsS http://127.0.0.1:8000/api/health; then
-              echo ""
+            resp=$(curl -fsS http://127.0.0.1:8000/api/health || true)
+            if echo "$resp" | grep -q '"ready":true'; then
+              echo "$resp"
               ready=1
               break
             fi
