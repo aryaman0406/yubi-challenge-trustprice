@@ -1,0 +1,37 @@
+# Secrets and environment files
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*secrets*
+*credentials*
+
+# Data dumps
+*.csv.bak
+*.dump
+*.sql
+*.sqlite
+*.db
+data_dumps/
+
+# Node / frontend
+node_modules/
+src/web/node_modules/
+src/web/dist/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+dist/
+build/
+
+# Attached build plan PDF
+*.pdf
