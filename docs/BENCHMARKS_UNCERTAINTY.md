@@ -1,0 +1,237 @@
+﻿
+=== UNCERTAINTY SEED 42 (elapsed=59.30s, staleness_c=0.0300) ===
+Calibration sources: {'liquid': {0.8: 'tier:liquid(n=1011)', 0.9: 'tier:liquid(n=1011)', 0.95: 'tier:liquid(n=1011)'}, 'semi_liquid': {0.8: 'tier:semi_liquid(n=299)', 0.9: 'tier:semi_liquid(n=299)', 0.95: 'tier:semi_liquid(n=299)'}, 'illiquid': {0.8: 'tier:illiquid(n=44)', 0.9: 'tier:illiquid(n=44)', 0.95: 'tier:illiquid(n=44)'}}
+--- Observed Test Trades (80/90/95%, non-rating slices) ---
+          method  level         group    n  unbounded_n  coverage  mean_width_bps  winkler_score
+        quantile   0.80       overall 1648            0    0.5400           55.29         202.65
+        quantile   0.80        liquid 1186            0    0.5489           48.22         155.87
+        quantile   0.80   semi_liquid  406            0    0.5222           71.11         300.79
+        quantile   0.80      illiquid   56            0    0.4821           90.52         481.85
+        quantile   0.80    cold_start  223            0    0.6143           47.55         168.29
+        quantile   0.80 before_stress  411            0    0.7664           45.06          99.76
+        quantile   0.80 during_stress  603            0    0.3914           65.81         338.21
+        quantile   0.80  after_stress  634            0    0.5347           51.92         140.42
+        quantile   0.90       overall 1648            0    0.6681           77.49         281.47
+        quantile   0.90        liquid 1186            0    0.6830           68.27         207.24
+        quantile   0.90   semi_liquid  406            0    0.6478           98.85         433.44
+        quantile   0.90      illiquid   56            0    0.5000          117.64         751.87
+        quantile   0.90    cold_start  223            0    0.7040           64.84         240.52
+        quantile   0.90 before_stress  411            0    0.8467           60.40         143.36
+        quantile   0.90 during_stress  603            0    0.5522           94.52         469.06
+        quantile   0.90  after_stress  634            0    0.6625           72.36         192.59
+        quantile   0.95       overall 1648            0    0.7809          111.73         365.74
+        quantile   0.95        liquid 1186            0    0.8010          101.16         261.93
+        quantile   0.95   semi_liquid  406            0    0.7414          136.14         573.42
+        quantile   0.95      illiquid   56            0    0.6429          158.40        1058.64
+        quantile   0.95    cold_start  223            0    0.7758           91.94         359.29
+        quantile   0.95 before_stress  411            0    0.9148           88.73         209.79
+        quantile   0.95 during_stress  603            0    0.6982          122.81         571.23
+        quantile   0.95  after_stress  634            0    0.7729          116.09         271.41
+conformal_static   0.80       overall 1648            0    0.5443           53.95         216.41
+conformal_static   0.80        liquid 1186            0    0.5379           41.33         175.64
+conformal_static   0.80   semi_liquid  406            0    0.5542           77.19         310.49
+conformal_static   0.80      illiquid   56            0    0.6071          152.81         397.73
+conformal_static   0.80    cold_start  223            0    0.5964           44.89         166.15
+conformal_static   0.80 before_stress  411            0    0.8078           45.69          94.37
+conformal_static   0.80 during_stress  603            0    0.3118           62.82         367.20
+conformal_static   0.80  after_stress  634            0    0.5946           50.87         152.10
+conformal_static   0.90       overall 1648            0    0.6517           77.61         308.60
+conformal_static   0.90        liquid 1186            0    0.6476           58.76         254.41
+conformal_static   0.90   semi_liquid  406            0    0.6453          110.36         445.29
+conformal_static   0.90      illiquid   56            0    0.7857          239.17         465.05
+conformal_static   0.90    cold_start  223            0    0.7040           65.52         239.78
+conformal_static   0.90 before_stress  411            0    0.8929           65.90         136.18
+conformal_static   0.90 during_stress  603            0    0.4428           90.17         517.07
+conformal_static   0.90  after_stress  634            0    0.6940           73.24         222.09
+conformal_static   0.95       overall 1648            0    0.7427          103.99         409.03
+conformal_static   0.95        liquid 1186            0    0.7462           79.05         344.78
+conformal_static   0.95   semi_liquid  406            0    0.7217          150.40         573.34
+conformal_static   0.95      illiquid   56            0    0.8214          295.86         578.42
+conformal_static   0.95    cold_start  223            0    0.7623           86.18         339.61
+conformal_static   0.95 before_stress  411            0    0.9440           88.15         195.09
+conformal_static   0.95 during_stress  603            0    0.5788          121.04         662.86
+conformal_static   0.95  after_stress  634            0    0.7681           98.05         306.29
+   conformal_aci   0.80       overall 1648            0    0.7640          168.86         232.53
+   conformal_aci   0.80        liquid 1186            0    0.7555          124.73         182.27
+   conformal_aci   0.80   semi_liquid  406            0    0.7857          265.97         343.01
+   conformal_aci   0.80      illiquid   56            0    0.7857          399.23         495.80
+   conformal_aci   0.80    cold_start  223            0    0.7758          133.33         193.74
+   conformal_aci   0.80 before_stress  411            0    0.7981           45.31          95.56
+   conformal_aci   0.80 during_stress  603            0    0.7363          290.97         378.05
+   conformal_aci   0.80  after_stress  634            0    0.7681          132.81         182.91
+   conformal_aci   0.90       overall 1648            0    0.8513          221.18         296.52
+   conformal_aci   0.90        liquid 1186            0    0.8440          165.14         235.79
+   conformal_aci   0.90   semi_liquid  406            0    0.8719          348.39         433.84
+   conformal_aci   0.90      illiquid   56            0    0.8571          485.65         587.09
+   conformal_aci   0.90    cold_start  223            0    0.8386          172.33         258.90
+   conformal_aci   0.90 before_stress  411            0    0.8954           93.76         157.99
+   conformal_aci   0.90 during_stress  603            0    0.8159          345.19         444.21
+   conformal_aci   0.90  after_stress  634            0    0.8565          185.83         245.85
+   conformal_aci   0.95       overall 1648            0    0.9114          273.99         374.44
+   conformal_aci   0.95        liquid 1186            0    0.9106          209.97         302.70
+   conformal_aci   0.95   semi_liquid  406            0    0.9187          422.70         540.60
+   conformal_aci   0.95      illiquid   56            0    0.8750          551.63         688.93
+   conformal_aci   0.95    cold_start  223            0    0.9058          211.61         326.92
+   conformal_aci   0.95 before_stress  411            0    0.9489          134.69         233.91
+   conformal_aci   0.95 during_stress  603            0    0.8839          389.98         515.96
+   conformal_aci   0.95  after_stress  634            0    0.9132          253.98         330.92
+--- Hidden Evaluation Truth (80/90/95%, non-rating slices) ---
+          method  level         group     n  unbounded_n  coverage  mean_width_bps  winkler_score
+        quantile   0.80       overall 13561            0    0.5643           72.50         268.76
+        quantile   0.80        liquid  3405            0    0.5606           48.00         133.05
+        quantile   0.80   semi_liquid  5493            0    0.5762           75.07         254.43
+        quantile   0.80      illiquid  4663            0    0.5529           87.36         384.73
+        quantile   0.80  never_traded  1464            0    0.5847           95.30         315.70
+        quantile   0.80    cold_start  2148            0    0.5698           69.73         278.36
+        quantile   0.80 before_stress  3412            0    0.8517           66.44          82.14
+        quantile   0.80 during_stress  4853            0    0.2351           78.97         558.86
+        quantile   0.80  after_stress  5296            0    0.6807           70.47         123.16
+        quantile   0.90       overall 13561            0    0.6686           97.01         389.05
+        quantile   0.90        liquid  3405            0    0.7078           67.61         167.28
+        quantile   0.90   semi_liquid  5493            0    0.6807          102.37         350.58
+        quantile   0.90      illiquid  4663            0    0.6258          112.17         596.32
+        quantile   0.90  never_traded  1464            0    0.6708          124.23         474.47
+        quantile   0.90    cold_start  2148            0    0.6615           89.11         416.90
+        quantile   0.90 before_stress  3412            0    0.9273           84.34          99.85
+        quantile   0.90 during_stress  4853            0    0.3583          109.19         847.29
+        quantile   0.90  after_stress  5296            0    0.7863           94.01         155.47
+        quantile   0.95       overall 13561            0    0.7736          133.67         509.15
+        quantile   0.95        liquid  3405            0    0.8141          100.23         193.49
+        quantile   0.95   semi_liquid  5493            0    0.8058          141.66         436.04
+        quantile   0.95      illiquid  4663            0    0.7062          148.67         825.77
+        quantile   0.95  never_traded  1464            0    0.7473          156.79         692.48
+        quantile   0.95    cold_start  2148            0    0.7421          121.72         521.56
+        quantile   0.95 before_stress  3412            0    0.9645          112.65         125.52
+        quantile   0.95 during_stress  4853            0    0.5180          145.03        1120.81
+        quantile   0.95  after_stress  5296            0    0.8848          136.80         195.81
+conformal_static   0.80       overall 13561            0    0.6132           92.26         260.27
+conformal_static   0.80        liquid  3405            0    0.5492           40.39         155.26
+conformal_static   0.80   semi_liquid  5493            0    0.6070           82.78         251.36
+conformal_static   0.80      illiquid  4663            0    0.6672          141.31         347.45
+conformal_static   0.80  never_traded  1464            0    0.7124          144.63         280.45
+conformal_static   0.80    cold_start  2148            0    0.6350          104.58         272.21
+conformal_static   0.80 before_stress  3412            0    0.9162           86.96          93.98
+conformal_static   0.80 during_stress  4853            0    0.2291           99.57         516.19
+conformal_static   0.80  after_stress  5296            0    0.7698           88.97         132.89
+conformal_static   0.90       overall 13561            0    0.7249          138.41         339.52
+conformal_static   0.90        liquid  3405            0    0.6576           57.43         216.62
+conformal_static   0.90   semi_liquid  5493            0    0.7102          118.34         337.09
+conformal_static   0.90      illiquid  4663            0    0.7913          221.17         432.13
+conformal_static   0.90  never_traded  1464            0    0.8354          219.78         329.96
+conformal_static   0.90    cold_start  2148            0    0.7453          161.81         343.99
+conformal_static   0.90 before_stress  3412            0    0.9777          130.94         134.30
+conformal_static   0.90 during_stress  4853            0    0.4045          149.02         650.82
+conformal_static   0.90  after_stress  5296            0    0.8556          133.49         186.48
+conformal_static   0.95       overall 13561            0    0.8094          178.80         412.78
+conformal_static   0.95        liquid  3405            0    0.7574           77.25         274.18
+conformal_static   0.95   semi_liquid  5493            0    0.8087          161.28         398.30
+conformal_static   0.95      illiquid  4663            0    0.8482          273.60         531.04
+conformal_static   0.95  never_traded  1464            0    0.9262          280.61         374.58
+conformal_static   0.95    cold_start  2148            0    0.8142          202.26         417.43
+conformal_static   0.95 before_stress  3412            0    0.9938          168.53         169.73
+conformal_static   0.95 during_stress  4853            0    0.5730          192.95         778.91
+conformal_static   0.95  after_stress  5296            0    0.9071          172.46         233.85
+   conformal_aci   0.80       overall 13561            0    0.8370          245.38         285.60
+   conformal_aci   0.80        liquid  3405            0    0.7662          120.42         159.78
+   conformal_aci   0.80   semi_liquid  5493            0    0.8365          254.92         296.33
+   conformal_aci   0.80      illiquid  4663            0    0.8891          325.38         364.84
+   conformal_aci   0.80  never_traded  1464            0    0.9447          362.18         377.12
+   conformal_aci   0.80    cold_start  2148            0    0.8478          248.65         284.98
+   conformal_aci   0.80 before_stress  3412            0    0.9080           86.99          94.35
+   conformal_aci   0.80 during_stress  4853            0    0.7082          395.33         487.40
+   conformal_aci   0.80  after_stress  5296            0    0.9092          210.01         223.90
+   conformal_aci   0.90       overall 13561            0    0.9142          330.95         370.38
+   conformal_aci   0.90        liquid  3405            0    0.8696          160.81         202.30
+   conformal_aci   0.90   semi_liquid  5493            0    0.9172          343.85         383.52
+   conformal_aci   0.90      illiquid  4663            0    0.9434          439.98         477.63
+   conformal_aci   0.90  never_traded  1464            0    0.9795          493.16         503.51
+   conformal_aci   0.90    cold_start  2148            0    0.9125          336.38         371.57
+   conformal_aci   0.90 before_stress  3412            0    0.9786          163.05         166.15
+   conformal_aci   0.90 during_stress  4853            0    0.8319          487.10         578.64
+   conformal_aci   0.90  after_stress  5296            0    0.9483          296.03         311.11
+   conformal_aci   0.95       overall 13561            0    0.9476          395.03         441.70
+   conformal_aci   0.95        liquid  3405            0    0.9280          202.90         247.72
+   conformal_aci   0.95   semi_liquid  5493            0    0.9525          424.06         469.08
+   conformal_aci   0.95      illiquid  4663            0    0.9563          501.12         551.11
+   conformal_aci   0.95  never_traded  1464            0    0.9877          582.97         594.09
+   conformal_aci   0.95    cold_start  2148            0    0.9427          389.15         429.69
+   conformal_aci   0.95 before_stress  3412            0    0.9938          227.65         229.02
+   conformal_aci   0.95 during_stress  4853            0    0.8879          528.66         641.68
+   conformal_aci   0.95  after_stress  5296            0    0.9726          380.40         395.48
+
+=== UNCERTAINTY SEED 101 (elapsed=80.12s, staleness_c=0.0223) ===
+Calibration sources: {'liquid': {0.8: 'tier:liquid(n=1478)', 0.9: 'tier:liquid(n=1478)', 0.95: 'tier:liquid(n=1478)'}, 'semi_liquid': {0.8: 'tier:semi_liquid(n=249)', 0.9: 'tier:semi_liquid(n=249)', 0.95: 'tier:semi_liquid(n=249)'}, 'illiquid': {0.8: 'tier:illiquid(n=47)', 0.9: 'tier:illiquid(n=47)', 0.95: 'tier:illiquid(n=47)'}}
+--- Observed Overall ---
+          method  level   group    n  unbounded_n  coverage  mean_width_bps  winkler_score
+        quantile   0.80 overall 2034            0    0.6893           43.38          95.25
+        quantile   0.90 overall 2034            0    0.8151           63.92         134.06
+        quantile   0.95 overall 2034            0    0.9125           97.28         185.47
+conformal_static   0.80 overall 2034            0    0.7281           48.76          98.45
+conformal_static   0.90 overall 2034            0    0.8486           67.59         134.54
+conformal_static   0.95 overall 2034            0    0.9149           88.61         183.99
+   conformal_aci   0.80 overall 2034            0    0.7974           62.23         100.46
+   conformal_aci   0.90 overall 2034            0    0.8958           90.33         142.32
+   conformal_aci   0.95 overall 2034            0    0.9440          122.78         195.96
+--- Truth Overall ---
+          method  level   group     n  unbounded_n  coverage  mean_width_bps  winkler_score
+        quantile   0.80 overall 13128            0    0.8085           60.59          81.74
+        quantile   0.90 overall 13128            0    0.8988           82.46         104.30
+        quantile   0.95 overall 13128            0    0.9567          114.76         132.34
+conformal_static   0.80 overall 13128            0    0.8435           84.31         102.68
+conformal_static   0.90 overall 13128            0    0.9193          113.92         130.53
+conformal_static   0.95 overall 13128            0    0.9641          141.53         154.30
+   conformal_aci   0.80 overall 13128            0    0.8863          100.98         111.45
+   conformal_aci   0.90 overall 13128            0    0.9511          141.57         150.09
+   conformal_aci   0.95 overall 13128            0    0.9788          183.74         189.23
+
+=== UNCERTAINTY SEED 202 (elapsed=65.46s, staleness_c=0.0077) ===
+Calibration sources: {'liquid': {0.8: 'tier:liquid(n=1248)', 0.9: 'tier:liquid(n=1248)', 0.95: 'tier:liquid(n=1248)'}, 'semi_liquid': {0.8: 'tier:semi_liquid(n=271)', 0.9: 'tier:semi_liquid(n=271)', 0.95: 'tier:semi_liquid(n=271)'}, 'illiquid': {0.8: 'tier:illiquid(n=40)', 0.9: 'tier:illiquid(n=40)', 0.95: 'tier:illiquid(n=40)'}}
+--- Observed Overall ---
+          method  level   group    n  unbounded_n  coverage  mean_width_bps  winkler_score
+        quantile   0.80 overall 1828            0    0.6614           44.22         110.93
+        quantile   0.90 overall 1828            0    0.8031           75.56         165.99
+        quantile   0.95 overall 1828            0    0.9174          121.15         226.43
+conformal_static   0.80 overall 1828            0    0.5728           36.25         126.14
+conformal_static   0.90 overall 1828            0    0.7276           52.94         179.02
+conformal_static   0.95 overall 1828            0    0.8397           73.65         243.12
+   conformal_aci   0.80 overall 1828            0    0.7713           95.64         145.44
+   conformal_aci   0.90 overall 1828            0    0.8704          134.04         198.54
+   conformal_aci   0.95 overall 1828            0    0.9327          165.94         257.76
+--- Truth Overall ---
+          method  level   group     n  unbounded_n  coverage  mean_width_bps  winkler_score
+        quantile   0.80 overall 11787            0    0.7061           57.57         100.36
+        quantile   0.90 overall 11787            0    0.8449           89.27         134.96
+        quantile   0.95 overall 11787            0    0.9509          136.67         165.57
+conformal_static   0.80 overall 11787            0    0.6707           64.69         125.96
+conformal_static   0.90 overall 11787            0    0.8111           94.24         157.23
+conformal_static   0.95 overall 11787            0    0.8979          138.34         202.59
+   conformal_aci   0.80 overall 11787            0    0.8548          131.45         151.39
+   conformal_aci   0.90 overall 11787            0    0.9332          180.75         199.36
+   conformal_aci   0.95 overall 11787            0    0.9691          228.03         245.01
+
+=== UNCERTAINTY SEED 303 (elapsed=87.24s, staleness_c=0.0219) ===
+Calibration sources: {'liquid': {0.8: 'tier:liquid(n=1666)', 0.9: 'tier:liquid(n=1666)', 0.95: 'tier:liquid(n=1666)'}, 'semi_liquid': {0.8: 'tier:semi_liquid(n=284)', 0.9: 'tier:semi_liquid(n=284)', 0.95: 'tier:semi_liquid(n=284)'}, 'illiquid': {0.8: 'tier:illiquid(n=21)', 0.9: 'tier:illiquid(n=21)', 0.95: 'tier:illiquid(n=21)'}}
+--- Observed Overall ---
+          method  level   group    n  unbounded_n  coverage  mean_width_bps  winkler_score
+        quantile   0.80 overall 2308            0    0.5498           53.17         197.17
+        quantile   0.90 overall 2308            0    0.7171           80.05         269.23
+        quantile   0.95 overall 2308            0    0.8284          123.04         379.85
+conformal_static   0.80 overall 2308            0    0.6841           76.77         168.83
+conformal_static   0.90 overall 2308            0    0.8354          111.52         208.78
+conformal_static   0.95 overall 2308            0    0.9263          157.98         246.38
+   conformal_aci   0.80 overall 2308            0    0.7916          131.78         177.28
+   conformal_aci   0.90 overall 2308            0    0.8908          167.11         223.18
+   conformal_aci   0.95 overall 2308            0    0.9428          210.04         277.67
+--- Truth Overall ---
+          method  level   group     n  unbounded_n  coverage  mean_width_bps  winkler_score
+        quantile   0.80 overall 13138            0    0.5700           65.73         236.53
+        quantile   0.90 overall 13138            0    0.7039           91.82         341.03
+        quantile   0.95 overall 13138            0    0.8109          132.47         485.54
+conformal_static   0.80 overall 13138            0    0.7067          102.22         205.29
+conformal_static   0.90 overall 13138            0    0.8316          142.47         255.31
+conformal_static   0.95 overall 13138            0    0.9255          203.89         291.32
+   conformal_aci   0.80 overall 13138            0    0.8165          154.36         196.80
+   conformal_aci   0.90 overall 13138            0    0.8946          193.28         241.46
+   conformal_aci   0.95 overall 13138            0    0.9463          238.32         288.26
+
+Total 4-seed uncertainty benchmark time: 296.49s

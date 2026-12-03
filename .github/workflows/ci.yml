@@ -27,10 +27,14 @@ jobs:
 
           echo "Waiting for TrustPrice health endpoint..."
           ready=0
-          for i in $(seq 1 30); do
+          for i in $(seq 1 150); do
             if curl -fsS http://127.0.0.1:8000/api/health; then
               echo ""
               ready=1
+              break
+            fi
+            now_ts=$(date +%s)
+            if [ $((now_ts - start_ts)) -ge 180 ]; then
               break
             fi
             sleep 1

@@ -151,7 +151,13 @@ class MonotonicSpreadModel:
         self.model: HistGradientBoostingRegressor | None = None
         self.is_fitted = False
 
-    def fit(self, train_solved_trades: pd.DataFrame, bonds_df: pd.DataFrame) -> MonotonicSpreadModel:
+    def fit(
+        self,
+        train_solved_trades: pd.DataFrame,
+        bonds_df: pd.DataFrame,
+        *,
+        tune: bool = True,
+    ) -> MonotonicSpreadModel:
         """Tune hyperparameters on a 75/25 date-ordered split inside train, then refit on full train."""
         if train_solved_trades.empty:
             raise ValueError("Cannot fit MonotonicSpreadModel on empty training trades")
@@ -162,7 +168,7 @@ class MonotonicSpreadModel:
         }
 
         unique_dates = sorted(train_solved_trades["trade_date"].unique())
-        if len(unique_dates) >= 8:
+        if tune and len(unique_dates) >= 8:
             split_idx = max(1, int(0.75 * len(unique_dates)))
             val_start = unique_dates[split_idx]
             fit_df = train_solved_trades[train_solved_trades["trade_date"] < val_start].reset_index(drop=True)
