@@ -1,1 +1,62 @@
-"""Synthetic bond market generator and CSV data contract."""
+"""Synthetic bond market generator, CSV data contracts, and time-ordered splits."""
+
+from trustprice.data.schema import (
+    BONDS_REQUIRED_COLUMNS,
+    CURVES_REQUIRED_COLUMNS,
+    RATING_EVENTS_REQUIRED_COLUMNS,
+    RATING_TO_INT,
+    TRADES_REQUIRED_COLUMNS,
+    VALID_LIQUIDITY_TIERS,
+    VALID_RATINGS,
+    VALID_SECTORS,
+    DataValidationError,
+    MarketDataset,
+    RowError,
+    validate_and_load_csv,
+)
+from trustprice.data.splits import (
+    CAL_END_DAY_IDX,
+    DEFAULT_CAL_END_DATE,
+    DEFAULT_TRAIN_END_DATE,
+    MIN_CALIBRATION_BUCKET_SIZE,
+    START_DATE,
+    STRESS_END_DAY_IDX,
+    STRESS_START_DAY_IDX,
+    TOTAL_DAYS,
+    TRAIN_END_DAY_IDX,
+    TimeSplits,
+    get_point_in_time_rating,
+    split_by_time,
+    summarize_trade_counts,
+)
+from trustprice.data.synthetic import SyntheticMarketResult, generate_synthetic_market
+
+__all__ = [
+    "BONDS_REQUIRED_COLUMNS",
+    "CAL_END_DAY_IDX",
+    "CURVES_REQUIRED_COLUMNS",
+    "DEFAULT_CAL_END_DATE",
+    "DEFAULT_TRAIN_END_DATE",
+    "DataValidationError",
+    "MIN_CALIBRATION_BUCKET_SIZE",
+    "MarketDataset",
+    "RATING_EVENTS_REQUIRED_COLUMNS",
+    "RATING_TO_INT",
+    "RowError",
+    "START_DATE",
+    "STRESS_END_DAY_IDX",
+    "STRESS_START_DAY_IDX",
+    "SyntheticMarketResult",
+    "TOTAL_DAYS",
+    "TRADES_REQUIRED_COLUMNS",
+    "TRAIN_END_DAY_IDX",
+    "TimeSplits",
+    "VALID_LIQUIDITY_TIERS",
+    "VALID_RATINGS",
+    "VALID_SECTORS",
+    "generate_synthetic_market",
+    "get_point_in_time_rating",
+    "split_by_time",
+    "summarize_trade_counts",
+    "validate_and_load_csv",
+]

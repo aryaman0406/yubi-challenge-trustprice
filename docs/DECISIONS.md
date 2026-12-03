@@ -19,3 +19,21 @@
 - **Zero Curve Interpolation**: Piecewise-linear interpolation inside the curve domain and flat extrapolation outside `[min_tenor, max_tenor]`.
 - **Spread Solver Bracket**: Brent's method (`scipy.optimize.brentq`) searches `[-1000.0, 20000.0]` bps (`-10%` to `+200%` spread) to accommodate both negative-rate/tight regimes and distressed credit spreads.
 
+## Step 3: Synthetic Market & Data Contract
+
+- **Day Index & Business Days**: Business days (`pd.bdate_range`) from `2024-01-01` to `2025-12-30` (730 calendar days) are used for curves, trades, and daily evaluation truth. Day index maps as `day_idx = (as_of_date - date(2024, 1, 1)).days`.
+- **Time-Ordered Splits**:
+  - `train`: `day_idx < 420` (`< 2025-02-24`)
+  - `calibration`: `420 <= day_idx < 560` (`2025-02-24` to `2025-07-13`)
+  - `test`: `day_idx >= 560` (`>= 2025-07-14`)
+  - Stress window: `600 <= day_idx <= 660`, sitting strictly inside `test` with normal test days before and after.
+- **Hidden True Spread Formula**:
+  - `true_spread_bps = max(10.0, base(r) + sector_adj + tenor_term + issuer_effect + liq_base + market_widening + liq_interaction)`
+  - `base(r) = 35 + 22*r + 6.5*r^2` for `r in {0..5}` (`AAA..B`)
+  - `tenor_term = 14.0 * ln(1 + tau) + 1.8 * r * sqrt(tau)` where `tau = (maturity_date - as_of_date).days / 365.0` (rating interaction explicitly uses `sqrt(tau)`)
+  - Market factor `M_t = mu_t + 0.94 * (M_{t-1} - mu_{t-1}) + eps_t` with `mu_t = 0.0` normally (`sigma_eps = 0.28`) and `mu_t = 1.8` in stress (`sigma_eps = 0.55`).
+  - `m_pos = max(M_t, 0.0)` applies both inside and outside stress (`market_widening = (18 + 6*r) * m_pos`, `liq_interaction = 0.35 * m_pos * liq_base`).
+- **Separate RNG Streams & Cold-Start**: Six independent `SeedSequence` streams isolate bonds, ratings, curves, market factor, trades, and noise so enabling `stress_regime=True` never alters the bond universe or ratings. ~15% of issuers are held out from `train` trades to test cold-start valuation, and ~10% of bonds never trade.
+- **Calibration Bucket Pooling Fallback**: If any `(split='calibration', liquidity_tier)` bucket has fewer than 30 trades, conformal calibration falls back to pooling adjacent buckets or the global calibration residual distribution.
+
+
