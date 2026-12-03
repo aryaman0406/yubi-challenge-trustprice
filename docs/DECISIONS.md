@@ -35,5 +35,20 @@
   - `m_pos = max(M_t, 0.0)` applies both inside and outside stress (`market_widening = (18 + 6*r) * m_pos`, `liq_interaction = 0.35 * m_pos * liq_base`).
 - **Separate RNG Streams & Cold-Start**: Six independent `SeedSequence` streams isolate bonds, ratings, curves, market factor, trades, and noise so enabling `stress_regime=True` never alters the bond universe or ratings. ~15% of issuers are held out from `train` trades to test cold-start valuation, and ~10% of bonds never trade.
 - **Calibration Bucket Pooling Fallback**: If any `(split='calibration', liquidity_tier)` bucket has fewer than 30 trades, conformal calibration falls back to pooling adjacent buckets or the global calibration residual distribution.
+- **Cold-Start Issuers in Calibration**: In the default seeded synthetic market (`seed=42, n_bonds=120`), cold-start issuers have `0` trades in `train` (to test cold-start valuation), `233` trades in `calibration`, and `223` trades in `test`.
+
+## Step 4: Spread Models
+
+- **Target & Zero Leakage**: Observed trade spreads are solved from `trades.clean_price` using `spread_from_price` without ever reading `evaluation_truth`. Evaluation is walk-forward: models stay frozen after fitting on `train`, while point-in-time features on date `d` may use earlier observed trades (`trade_date < d`).
+- **Rating-Adjusted Matrix Baseline**: Learns a train-only non-decreasing rating ladder `rating_prior_bps[0..5]`, adjusts each comparable trade's spread by `(rating_prior[target] - rating_prior[comp])`, weights comparables by rating distance, sector match, tenor distance, and recency decay, and aggregates with a **weighted median** so isolated outlier prints do not skew the quote. When no prior comparables exist, it falls back to `rating_prior_bps`.
+- **ML Model & Train-Only Tuning**: `HistGradientBoostingRegressor(loss="absolute_error", early_stopping=False, random_state=seed)` is tuned on a 75/25 chronological **date split** inside `train` (zero date overlap) over a small fixed grid, then refit on full `train`.
+- **Own-Bond History & Missing History**: Own-bond features are `has_own_history` (0/1), `own_last_spread_bps` (set to `baseline_spread_bps` when missing), `own_spread_diff_bps` (`0.0` when missing), and `days_since_last_bond_trade` (capped at `365.0` when missing). Because every bond's first trade in `train` has `has_own_history = 0`, the model learns the no-history case directly from `train`.
+- **Guaranteed Rating Monotonicity**: Both Baseline and ML rebuild rating-dependent features across all 6 ratings `AAA..B` and apply `IsotonicRegression(increasing=True)` identically in tuning, evaluation, and inference.
+- **Observed ML Losses & Stress Bias (Step 4)**:
+  - On unseen seeds without retuning, ML lost to Baseline on MAE in `seed=101` (`observed/cold_start`: `22.93 > 22.81` bps) and `seed=202` (`observed/stress`: `29.54 > 27.82` bps; `truth/never_traded`: `39.43 > 36.32` bps), and had slightly higher RMSE in `semi_liquid` on `seed=42` (`72.84 vs 69.91` observed; `63.53 vs 63.47` truth) because L1 loss optimizes MAE rather than squared error.
+  - Both models exhibit large negative bias during the stress window (`-85.59` bps ML truth bias and `-95.91` bps Baseline truth bias on `seed=42` stress days).
+  - **Suspected cause (untested)**: Models remain frozen after `train` (which contains no stress regime), while the 20-day rolling `market_recent_median_spread` and recency-weighted comparables lag a sudden level shift and are dominated by tighter liquid trades, causing systematic under-prediction when spreads widen abruptly.
+
+
 
 
