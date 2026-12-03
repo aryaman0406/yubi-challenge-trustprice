@@ -1,0 +1,16 @@
+.git
+.gitignore
+.gitattributes
+.agents
+.venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.hypothesis
+node_modules
+src/web/node_modules
+src/web/dist
+*.pdf
+.env
+.env.*

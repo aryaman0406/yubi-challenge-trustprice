@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  docker-build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Run make test (uncached Docker build + pytest)
+        run: |
+          make test DOCKER_BUILD_FLAGS="--no-cache"
+
+      - name: Time uncached build + sample evaluation + make run (must be <= 180s)
+        run: |
+          set -euo pipefail
+          start_ts=$(date +%s)
+
+          make run DOCKER_BUILD_FLAGS="--no-cache" DOCKER_RUN_FLAGS="-d --name trustprice-ci"
+
+          echo "Waiting for TrustPrice health endpoint..."
+          ready=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health; then
+              echo ""
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+
+          docker logs trustprice-ci
+
+          if [ "$ready" -ne 1 ]; then
+            echo "ERROR: Service failed to become healthy within 30s"
+            docker rm -f trustprice-ci || true
+            exit 1
+          fi
+
+          curl -fsS http://127.0.0.1:8000/ | grep -q "TrustPrice"
+          docker rm -f trustprice-ci
+
+          end_ts=$(date +%s)
+          elapsed=$((end_ts - start_ts))
+          echo "Total uncached build + sample evaluation + startup time: ${elapsed}s"
+          if [ "$elapsed" -gt 180 ]; then
+            echo "ERROR: Exceeded 180s budget (${elapsed}s)"
+            exit 1
+          fi
