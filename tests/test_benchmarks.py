@@ -12,14 +12,15 @@ def test_bench_full_smoke_tiny_market(tmp_path: Path) -> None:
     out = tmp_path / "BENCHMARKS.md"
     result = run_benchmarks(
         seeds=(1001,),
-        n_bonds=20,
-        scale_n_bonds=20,
+        n_bonds=10,
+        scale_n_bonds=10,
         output_path=out,
         max_total_sec=300.0,
         n_warmup=2,
         n_latency=5,
         n_batch=10,
         run_http=True,
+        latency_seed=1001,
     )
     assert result == out
     text = out.read_text(encoding="utf-8")

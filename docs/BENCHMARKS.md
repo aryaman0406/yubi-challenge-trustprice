@@ -456,3 +456,141 @@ Generated strictly by `python -m trustprice.bench_full` with all model, conforma
 ---
 
 **Total Benchmark Suite Elapsed**: `> 1800 s` (INCOMPLETE — stopped during 10x Data-Scale Run)
+
+## Data-Scale Profiling (`1x / 2x / 4x`, `seed=42`, Measured Under `cProfile` + `tracemalloc` Instrumentation)
+
+All `1x / 2x / 4x` timings in this section were **measured under `cProfile` and `tracemalloc` instrumentation** (which adds allocation-tracking and call-profiling overhead), writing results after each scale. For comparison, an **uninstrumented** `1x` (`n_bonds=120`, `seed=42`) run completed in **`93.74 s`** total (`1.42 s` generation + `92.32 s` `build_from_dataset`), versus **`152.75 s`** (`11.22 s` generation + `141.53 s` build) under `cProfile` + `tracemalloc` instrumentation.
+
+### Scale `n_bonds=120` (1x, Instrumented with `cProfile` + `tracemalloc`)
+
+- **Dataset Size**: `120` bonds, `6650` trades, `4176` curve rows
+- **Uninstrumented Reference (`n_bonds=120`, `seed=42`)**: generation `1.42 s`, `build_from_dataset` `92.32 s`, total `93.74 s`
+- **Synthetic Generation Time (instrumented, `tracemalloc` active)**: `11.22 s`
+- **Engine Build + Calibration + Walk-Forward Time (instrumented, `cProfile` + `tracemalloc`)**: `141.53 s`
+- **Total Stage Time (instrumented)**: `152.75 s`
+- **Memory (`tracemalloc` peak)**: `35.5 MB` (after gen: `29.0 MB`)
+- **Process RSS**: unavailable (Windows `psapi` handle not bound)
+
+#### Top Functions by Self Time (`cProfile`, `build_from_dataset`)
+
+```text
+         35133990 function calls (35061309 primitive calls) in 140.823 seconds
+   Ordered by: internal time
+   List reduced from 1544 to 10 due to restriction <10>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    89904   42.962    0.000  102.238    0.001 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\baseline.py:193(predict_ladder)
+    90824    9.547    0.000    9.547    0.000 {method 'argsort' of 'numpy.ndarray' objects}
+    89904    9.159    0.000    9.355    0.000 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\baseline.py:135(_base_weights)
+   538488    8.272    0.000    8.272    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+   538488    6.495    0.000    9.862    0.000 C:\Users\acer\miniconda3\envs\trustprice\Lib\site-packages\numpy\_core\_methods.py:96(_clip)
+    89904    4.500    0.000  108.358    0.001 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:53(_build_ladder_features_for_query)
+   122799    3.889    0.000    6.560    0.000 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\baseline.py:19(project_monotonic_ladder)
+   804138    3.767    0.000    3.767    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+  1077025    2.920    0.000    2.920    0.000 C:\Users\acer\miniconda3\envs\trustprice\Lib\site-packages\numpy\_core\getlimits.py:412(__init__)
+   539144    2.135    0.000    6.114    0.000 C:\Users\acer\miniconda3\envs\trustprice\Lib\site-packages\numpy\_core\fromnumeric.py:66(_wrapreduction)
+```
+
+#### Top Functions by Cumulative Time (`cProfile`, `build_from_dataset`)
+
+```text
+         35133990 function calls (35061309 primitive calls) in 140.823 seconds
+   Ordered by: cumulative time
+   List reduced from 1544 to 10 due to restriction <10>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.165    0.165  141.523  141.523 C:\Users\acer\Desktop\TrustPrice\src\trustprice\api\service.py:129(build_from_dataset)
+    89904    4.500    0.000  108.358    0.001 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:53(_build_ladder_features_for_query)
+    89904   42.962    0.000  102.238    0.001 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\baseline.py:193(predict_ladder)
+        1    0.531    0.531   91.570   91.570 C:\Users\acer\Desktop\TrustPrice\src\trustprice\uncertainty\evaluate.py:142(evaluate_uncertainty)
+       19    0.546    0.029   46.368    2.440 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:237(_predict_batch_with_components)
+        8    0.008    0.001   39.733    4.967 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:154(fit)
+       11    0.001    0.000   36.523    3.320 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:284(predict_batch)
+  1711690    1.747    0.000   32.284    0.000 C:\Users\acer\miniconda3\envs\trustprice\Lib\site-packages\numpy\_core\fromnumeric.py:48(_wrapfunc)
+        2    0.061    0.031   24.810   12.405 C:\Users\acer\Desktop\TrustPrice\src\trustprice\uncertainty\conformal.py:105(fit)
+       11    0.483    0.044   24.679    2.244 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:105(_build_training_matrix)
+```
+
+### Scale `n_bonds=240` (2x, Instrumented with `cProfile` + `tracemalloc`)
+
+- **Dataset Size**: `240` bonds, `14790` trades, `4176` curve rows
+- **Synthetic Generation Time (instrumented, `tracemalloc` active)**: `22.28 s`
+- **Engine Build + Calibration + Walk-Forward Time (instrumented, `cProfile` + `tracemalloc`)**: `425.98 s`
+- **Total Stage Time (instrumented)**: `448.27 s`
+- **Memory (`tracemalloc` peak)**: `65.9 MB` (after gen: `56.2 MB`)
+- **Process RSS**: unavailable (Windows `psapi` handle not bound)
+
+#### Top Functions by Self Time (`cProfile`, `build_from_dataset`)
+
+```text
+         68804915 function calls (68724637 primitive calls) in 424.763 seconds
+   Ordered by: internal time
+   List reduced from 1293 to 10 due to restriction <10>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+   188561  157.859    0.001  354.987    0.002 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\baseline.py:193(predict_ladder)
+   189349   48.995    0.000   48.995    0.000 {method 'argsort' of 'numpy.ndarray' objects}
+   188561   37.225    0.000   37.753    0.000 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\baseline.py:135(_base_weights)
+  1129638   33.048    0.000   33.048    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+  1129638   14.972    0.000   23.023    0.000 C:\Users\acer\miniconda3\envs\trustprice\Lib\site-packages\numpy\_core\_methods.py:96(_clip)
+   188561   10.816    0.000  369.049    0.002 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:53(_build_ladder_features_for_query)
+  1544734    9.686    0.000    9.686    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+   257458    8.738    0.000   14.796    0.000 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\baseline.py:19(project_monotonic_ladder)
+  2259324    6.941    0.000    6.941    0.000 C:\Users\acer\miniconda3\envs\trustprice\Lib\site-packages\numpy\_core\getlimits.py:412(__init__)
+  1130294    5.086    0.000   15.780    0.000 C:\Users\acer\miniconda3\envs\trustprice\Lib\site-packages\numpy\_core\fromnumeric.py:66(_wrapreduction)
+```
+
+#### Top Functions by Cumulative Time (`cProfile`, `build_from_dataset`)
+
+```text
+         68804915 function calls (68724637 primitive calls) in 424.763 seconds
+   Ordered by: cumulative time
+   List reduced from 1293 to 10 due to restriction <10>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.348    0.348  425.958  425.958 C:\Users\acer\Desktop\TrustPrice\src\trustprice\api\service.py:129(build_from_dataset)
+   188561   10.816    0.000  369.049    0.002 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:53(_build_ladder_features_for_query)
+   188561  157.859    0.001  354.987    0.002 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\baseline.py:193(predict_ladder)
+        1    1.240    1.240  292.713  292.713 C:\Users\acer\Desktop\TrustPrice\src\trustprice\uncertainty\evaluate.py:142(evaluate_uncertainty)
+       19    1.128    0.059  142.662    7.509 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:237(_predict_batch_with_components)
+  3583665    4.133    0.000  115.901    0.000 C:\Users\acer\miniconda3\envs\trustprice\Lib\site-packages\numpy\_core\fromnumeric.py:48(_wrapfunc)
+       11    0.002    0.000  114.940   10.449 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:284(predict_batch)
+        2    0.928    0.464  109.793   54.896 C:\Users\acer\Desktop\TrustPrice\src\trustprice\uncertainty\evaluate.py:65(_extract_feature_matrix)
+        8    0.010    0.001   96.198   12.025 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:154(fit)
+       11    1.089    0.099   68.026    6.184 C:\Users\acer\Desktop\TrustPrice\src\trustprice\models\ml_model.py:105(_build_training_matrix)
+```
+
+### Scale `n_bonds=480` (4x, Instrumented with `cProfile` + `tracemalloc`) — INCOMPLETE
+
+> **INCOMPLETE SCALE RUN**: Under `cProfile` and `tracemalloc` instrumentation, `n_bonds=120` (1x, `152.75 s`) and `n_bonds=240` (2x, `448.27 s`) completed in ~10 minutes. `n_bonds=480` (4x) ran for ~20m09s (~1209 s) inside `build_from_dataset` before the 30-minute (1800 s) total profiling cap was reached and the run was stopped.
+
+### Measured Scale Growth Summary (`1x -> 2x`, `seed=42`, Instrumented with `cProfile` + `tracemalloc`)
+
+| Scale | n_bonds | Trades | Gen (s, instr.) | Build (s, instr.) | Total (s, instr.) | Build Ratio (`2x / 1x`) | `predict_ladder` Cumtime (s, instr.) | Peak `tracemalloc` (MB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1x | 120 | 6650 | 11.22 | 141.53 | 152.75 | - | 102.24 (72.2% of build) | 35.5 |
+| 2x | 240 | 14790 | 22.28 | 425.98 | 448.27 | 3.01x | 354.99 (83.3% of build) | 65.9 (1.86x) |
+| 4x | 480 | - | - | >1209 (stopped) | >1209 (stopped) | - | - | - |
+
+- **Actual Measured Bottleneck**: `trustprice.models.baseline.predict_ladder` (called by `trustprice.models.ml_model._build_ladder_features_for_query`). At 1x (instrumented) it accounts for `102.24 s` (`72.2%` of `build_from_dataset`), and at 2x (instrumented) it grows `3.47x` to `354.99 s` (`83.3%` of `build_from_dataset`), with NumPy `argsort`, `_base_weights`, `cumsum`, and `_clip` dominating self time.
+- **Measured Growth Rate (`1x -> 2x`, under `cProfile` + `tracemalloc`)**:
+  - Generation time: `1.99x` (`T_gen ~ n_bonds^0.99`, linear).
+  - Total build time (`build_from_dataset`): `3.01x` (`T_build ~ n_bonds^1.59`, superlinear).
+  - Bottleneck (`predict_ladder` cumtime): `3.47x` (`T_ladder ~ n_bonds^1.80`, approaching quadratic $O(N_{\text{queries}} \times N_{\text{window}})$ because doubling `n_bonds` doubles both query count and rolling comparable-window trade count).
+  - Peak `tracemalloc` memory: `1.86x` (`~n_bonds^0.89`, near-linear; OS process RSS was unavailable on Windows due to `psapi` handle binding).
+
+### 10x (`n_bonds=1200`) Two-Point Extrapolation & Observed Run Record
+
+- **Real 10x Run Status**: Stopped after running for ~18m55s (~1135 s) inside `build_from_dataset` when the full benchmark suite hit its 30-minute (1800 s) cap.
+- **Extrapolation Method**: Two-point power-law extrapolation $T(n) = T(120) \cdot (n / 120)^b$ from the two completed instrumented points (`1x` at `n=120` and `2x` at `n=240`, where $b = \log_2(T(240)/T(120))$). All 10x figures below are **two-point extrapolations from instrumented runs, NOT measured**:
+  - **Extrapolated 4x Build Time (sanity check, NOT measured)**: `1282.1 s` (`21.4 min`) — consistent with the real 4x instrumented run still running past `1209 s` (`20m09s`).
+  - **Extrapolated 10x Generation Time (two-point extrapolation, NOT measured)**: `109.6 s` (`b = 0.99`).
+  - **Extrapolated 10x Build Time (two-point extrapolation, NOT measured)**: `5502.1 s` (`91.7 min`, `b = 1.59`; if `predict_ladder` dominates at `b = 1.80`, `102.24 * 10^1.80 = 6451 s` / `107.5 min`).
+  - **Extrapolated 10x `tracemalloc` Peak Memory (two-point extrapolation, NOT measured)**: `~277.1 MB` (`b = 0.89`).
+
+### Remediation Design for the Measured Bottleneck (UNTESTED)
+
+> **Status**: Untested design proposal only (no model or baseline code was modified in Step 9).
+
+1. **Vectorize / Pre-index `TradeHistoryIndex` + `predict_ladder` Across the 6-Rung Rating Ladder**:
+   - Currently `predict_ladder` recomputes `_base_weights` and `np.argsort` inside a Python loop over all 6 ratings for each query, AND `_build_ladder_features_for_query` is called repeatedly from `fit()`, `predict_batch()`, `SigmaEstimator.fit()`, and `evaluate_uncertainty()`.
+   - **Design**:
+     1. Compute `_base_weights` **once per query** (since recency, tenor, sector, issuer, and bond-type weights do not depend on the target rating rung; only `rating_diff` changes across the 6 rungs).
+     2. Vectorize the 6-rung rating-adjusted spreads and weighted median across `(6, n_window)` in a single NumPy pass (or pre-sort `observed_spread_bps` once per window / bucket by `(sector, rating)`).
+     3. **Share/cache ladder features across pipeline stages**: `TrustPriceEngine.build_from_dataset` currently builds `build_from_dataset` features separately in `MonotonicSpreadModel.fit()` (including tuning + OOF), `SigmaEstimator.fit()`, and `evaluate_uncertainty()`. Computing the `(N, 6, F)` feature tensor once per `(train, cal, test)` split and slicing it across tuning, OOF sigma, and conformal calibration eliminates ~3–5x redundant `predict_ladder` evaluations without changing any numerical output.

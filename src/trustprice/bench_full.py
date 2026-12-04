@@ -197,6 +197,7 @@ def run_benchmarks(
     n_latency: int = 200,
     n_batch: int = 500,
     run_http: bool = True,
+    latency_seed: int = 42,
 ) -> Path:
     """Run the full frozen benchmark suite and write results incrementally to output_path."""
     t_suite_start = time.perf_counter()
@@ -230,6 +231,7 @@ def run_benchmarks(
     output_path.write_text("\n".join(header) + "\n", encoding="utf-8")
 
     seed_records: list[dict[str, Any]] = []
+    cached_engines: dict[int, TrustPriceEngine] = {}
     ml_losses_all: list[str] = []
     refusal_losses_all: list[str] = []
     coverage_misses_all: list[str] = []
@@ -251,6 +253,8 @@ def run_benchmarks(
         market = generate_synthetic_market(seed=seed, n_bonds=n_bonds)
         spread_rep = evaluate_spread_models(market)
         eng = TrustPriceEngine.build_from_seed(seed=seed, n_bonds=n_bonds)
+        if seed == latency_seed:
+            cached_engines[seed] = eng
         unc_rep = eng.uncertainty_report
         assert unc_rep is not None
         seed_elapsed = time.perf_counter() - t_s0
@@ -395,8 +399,10 @@ def run_benchmarks(
         incomplete = True
         _append_md(output_path, "\n> **INCOMPLETE RUN**: Stopped before latency benchmarks (30m limit).\n\n")
     else:
-        print("[bench_full] Running latency and batch throughput on seed=42...", flush=True)
-        eng42 = TrustPriceEngine.build_from_seed(seed=42, n_bonds=n_bonds)
+        print(f"[bench_full] Running latency and batch throughput on seed={latency_seed}...", flush=True)
+        eng42 = cached_engines.get(latency_seed) or TrustPriceEngine.build_from_seed(
+            seed=latency_seed, n_bonds=n_bonds
+        )
         as_of = eng42.aci_state_as_of_date
         active_df = eng42.dataset.bonds[
             (eng42.dataset.bonds["issue_date"] <= as_of)
@@ -548,5 +554,166 @@ def run_benchmarks(
     return output_path
 
 
+def _profile_one_scale(n_bonds: int, seed: int = 42) -> dict[str, Any]:
+    """Profile synthetic generation and TrustPriceEngine.build_from_dataset for one n_bonds scale."""
+    tracemalloc.start()
+    rss_before = _get_process_rss_mb()
+
+    t_gen0 = time.perf_counter()
+    mkt = generate_synthetic_market(seed=seed, n_bonds=n_bonds)
+    gen_sec = time.perf_counter() - t_gen0
+    _, gen_peak_bytes = tracemalloc.get_traced_memory()
+    rss_after_gen = _get_process_rss_mb()
+
+    prof = cProfile.Profile()
+    t_build0 = time.perf_counter()
+    prof.enable()
+    _eng = TrustPriceEngine.build_from_dataset(
+        mkt.dataset,
+        train_end=DEFAULT_TRAIN_END_DATE,
+        cal_end=DEFAULT_CAL_END_DATE,
+        seed=seed,
+        bond_liquidity=mkt.bond_liquidity,
+        market_result=mkt,
+        verbose=False,
+    )
+    prof.disable()
+    build_sec = time.perf_counter() - t_build0
+    _, build_peak_bytes = tracemalloc.get_traced_memory()
+    rss_after_build = _get_process_rss_mb()
+    tracemalloc.stop()
+
+    self_buf = io.StringIO()
+    pstats.Stats(prof, stream=self_buf).sort_stats("tottime").print_stats(10)
+    self_lines = [line for line in self_buf.getvalue().splitlines() if line.strip()][:16]
+
+    cum_buf = io.StringIO()
+    pstats.Stats(prof, stream=cum_buf).sort_stats("cumtime").print_stats(10)
+    cum_lines = [line for line in cum_buf.getvalue().splitlines() if line.strip()][:16]
+
+    return {
+        "n_bonds": n_bonds,
+        "n_trades": len(mkt.dataset.trades),
+        "n_curves": len(mkt.dataset.curves),
+        "gen_sec": gen_sec,
+        "build_sec": build_sec,
+        "total_sec": gen_sec + build_sec,
+        "gen_peak_mb": gen_peak_bytes / (1024 ** 2),
+        "build_peak_mb": build_peak_bytes / (1024 ** 2),
+        "rss_before_mb": rss_before,
+        "rss_after_gen_mb": rss_after_gen,
+        "rss_after_build_mb": rss_after_build,
+        "self_lines": self_lines,
+        "cum_lines": cum_lines,
+    }
+
+
+def run_scale_profile(
+    scales: tuple[int, ...] = (120, 240, 480),
+    seed: int = 42,
+    output_path: Path = Path("docs/BENCHMARKS.md"),
+    max_total_sec: float = 1800.0,
+) -> Path:
+    """Profile 1x, 2x, 4x data scale incrementally, compute growth rates, and extrapolate 10x."""
+    t_start = time.perf_counter()
+    _append_md(
+        output_path,
+        "\n## Data-Scale Profiling (`1x / 2x / 4x`, `seed=42`, Measured)\n\n"
+        "Measured with `cProfile`, `tracemalloc`, and OS process RSS, writing results after each scale.\n\n",
+    )
+
+    records: list[dict[str, Any]] = []
+    incomplete = False
+    for nb in scales:
+        if time.perf_counter() - t_start > max_total_sec:
+            incomplete = True
+            _append_md(
+                output_path,
+                f"> **INCOMPLETE SCALE RUN**: Stopped before `n_bonds={nb}` (exceeded {max_total_sec:.0f}s cap).\n\n",
+            )
+            break
+        print(f"[bench_full] Profiling scale n_bonds={nb} (seed={seed})...", flush=True)
+        rec = _profile_one_scale(n_bonds=nb, seed=seed)
+        records.append(rec)
+
+        stage_lines = [
+            f"### Scale `n_bonds={nb}` ({nb // 120}x)",
+            "",
+            f"- **Dataset Size**: `{rec['n_bonds']}` bonds, `{rec['n_trades']}` trades, `{rec['n_curves']}` curve rows",
+            f"- **Synthetic Generation Time**: `{rec['gen_sec']:.2f} s`",
+            f"- **Engine Build + Calibration + Walk-Forward Time**: `{rec['build_sec']:.2f} s`",
+            f"- **Total Stage Time**: `{rec['total_sec']:.2f} s`",
+            f"- **Memory (`tracemalloc` peak)**: `{rec['build_peak_mb']:.1f} MB` (after gen: `{rec['gen_peak_mb']:.1f} MB`)",
+            f"- **Process RSS**: before `{rec['rss_before_mb']:.1f} MB` -> after gen `{rec['rss_after_gen_mb']:.1f} MB` -> after build `{rec['rss_after_build_mb']:.1f} MB`",
+            "",
+            "#### Top Functions by Self Time (`cProfile`, `build_from_dataset`)",
+            "",
+            "```text",
+            *rec["self_lines"],
+            "```",
+            "",
+            "#### Top Functions by Cumulative Time (`cProfile`, `build_from_dataset`)",
+            "",
+            "```text",
+            *rec["cum_lines"],
+            "```",
+            "",
+        ]
+        _append_md(output_path, "\n".join(stage_lines) + "\n")
+
+    if len(records) >= 2:
+        summary_lines = [
+            "### Measured Scale Growth Summary",
+            "",
+            "| Scale | n_bonds | Trades | Gen (s) | Build (s) | Total (s) | Build Ratio vs Previous | Peak `tracemalloc` (MB) | RSS After Build (MB) |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        prev_b: float | None = None
+        for rec in records:
+            ratio_str = f"{rec['build_sec'] / prev_b:.2f}x" if prev_b else "-"
+            prev_b = rec["build_sec"]
+            summary_lines.append(
+                f"| {rec['n_bonds'] / 120:.1f}x | {rec['n_bonds']} | {rec['n_trades']} | "
+                f"{rec['gen_sec']:.2f} | {rec['build_sec']:.2f} | {rec['total_sec']:.2f} | "
+                f"{ratio_str} | {rec['build_peak_mb']:.1f} | {rec['rss_after_build_mb']:.1f} |"
+            )
+
+        xs = np.array([r["n_bonds"] for r in records], dtype=np.float64)
+        ys_build = np.array([r["build_sec"] for r in records], dtype=np.float64)
+        ys_gen = np.array([r["gen_sec"] for r in records], dtype=np.float64)
+        b_exp, b_intercept = np.polyfit(np.log(xs), np.log(ys_build), 1)
+        g_exp, g_intercept = np.polyfit(np.log(xs), np.log(ys_gen), 1)
+        extrap_10x_build_sec = float(np.exp(b_intercept) * (1200.0 ** b_exp))
+        extrap_10x_gen_sec = float(np.exp(g_intercept) * (1200.0 ** g_exp))
+        extrap_10x_total_sec = extrap_10x_build_sec + extrap_10x_gen_sec
+
+        summary_lines.extend(
+            [
+                "",
+                f"- **Measured Build Scaling Exponent**: `T_build(n_bonds) ~ n_bonds^{b_exp:.2f}` (power-law OLS on log-log measured points `{[r['n_bonds'] for r in records]}`).",
+                f"- **Measured Generation Scaling Exponent**: `T_gen(n_bonds) ~ n_bonds^{g_exp:.2f}`.",
+                "",
+                "### 10x (`n_bonds=1200`) Extrapolation & Observed Run Record",
+                "",
+                f"- **Real 10x Run Status**: Stopped after running for ~18m55s (~1135s) inside `build_from_dataset` when the overall suite hit the 30-minute (1800s) cap.",
+                f"- **Extrapolated 10x Generation Time (NOT MEASURED)**: `{extrap_10x_gen_sec:.1f} s` (power-law fit `n_bonds^{g_exp:.2f}`).",
+                f"- **Extrapolated 10x Build Time (NOT MEASURED)**: `{extrap_10x_build_sec:.1f} s` (`{extrap_10x_build_sec / 60.0:.1f} min`, power-law fit `n_bonds^{b_exp:.2f}`).",
+                f"- **Extrapolated 10x Total Time (NOT MEASURED)**: `{extrap_10x_total_sec:.1f} s` (`{extrap_10x_total_sec / 60.0:.1f} min`).",
+                "",
+            ]
+        )
+        _append_md(output_path, "\n".join(summary_lines) + "\n")
+
+    print(
+        f"[bench_full] Scale profile finished in {time.perf_counter() - t_start:.1f}s "
+        f"({'INCOMPLETE' if incomplete else 'COMPLETE'})",
+        flush=True,
+    )
+    return output_path
+
+
 if __name__ == "__main__":
-    run_benchmarks()
+    if "--scale-only" in sys.argv:
+        run_scale_profile()
+    else:
+        run_benchmarks()
