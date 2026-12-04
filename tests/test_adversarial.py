@@ -70,11 +70,13 @@ def test_adversarial_custom_2022_2023_dataset_workflow_supported(tmp_path: Path)
     data = json.loads(out_json.read_text(encoding="utf-8"))
     assert data["is_synthetic_data"] is False
     assert data["processed_count"] == 2
-    p0 = data["passports"][0]
-    assert p0["is_synthetic_data"] is False
-    assert p0["as_of_date"] == "2023-12-20"
-    assert p0["cal_end_date"] < "2023-12-20"
-    assert p0["decision"] in ("QUOTE", "QUOTE_WITH_CAUTION", "MANUAL_REVIEW")
+    for p in data["passports"]:
+        assert p["is_synthetic_data"] is False
+        assert p["as_of_date"] == "2023-12-20"
+        assert p["cal_end_date"] < "2023-12-20"
+        assert p["decision"] == "MANUAL_REVIEW"
+        assert p["price_status"] == "INDICATIVE_ONLY"
+        assert "LIMITED_TRAINING_DATA" in p["reason_codes"]
 
     # Prove adding future trades (> 2023-11-21) does not change an earlier 2023-11-21 conformal_static valuation
     ds_orig, _ = validate_and_load_csv(
@@ -179,25 +181,25 @@ def test_adversarial_minimum_data_requirements() -> None:
 
 
 def test_limited_training_data_conditions_and_boundary(adv_engine: TrustPriceEngine) -> None:
-    """Test n < 2*min_samples_leaf, constant raw predictions, boundary n == 2*min_samples_leaf, and seed=42."""
+    """Test n < 4*min_samples_leaf, constant raw predictions, boundary n == 4*min_samples_leaf, and seed=42."""
     from trustprice.uncertainty.refusal import evaluate_decision, fit_refusal_thresholds
 
     # Normal seed=42 has limited_training_data == False
     assert adv_engine.refusal_thresholds.limited_training_data is False
 
-    # Boundary: n = 30 == 2 * 15 with non-constant raw preds -> False
-    X_tr = np.zeros((30, 16), dtype=np.float64)
-    X_tr[:, 8] = np.linspace(50.0, 200.0, 30)
-    raw_preds_var = np.linspace(50.0, 200.0, 30)
+    # Boundary: n = 60 == 4 * 15 with non-constant raw preds -> False
+    X_tr = np.zeros((60, 16), dtype=np.float64)
+    X_tr[:, 8] = np.linspace(50.0, 200.0, 60)
+    raw_preds_var = np.linspace(50.0, 200.0, 60)
     min_leaf = 15
-    assert not ((len(X_tr) < 2 * min_leaf) or (float(np.std(raw_preds_var)) < 1.0))
+    assert not ((len(X_tr) < 4 * min_leaf) or (float(np.std(raw_preds_var)) < 1.0))
 
-    # Condition A: n = 29 < 2 * 15 even with non-constant raw preds -> True
-    assert (29 < 2 * min_leaf) or (float(np.std(raw_preds_var[:29])) < 1.0)
+    # Condition A: n = 59 < 4 * 15 even with non-constant raw preds -> True
+    assert (59 < 4 * min_leaf) or (float(np.std(raw_preds_var[:59])) < 1.0)
 
-    # Condition B: n = 40 >= 2 * 15 with constant raw preds (std < 1.0) -> True
-    raw_preds_const = np.full(40, 100.0)
-    assert (40 < 2 * min_leaf) or (float(np.std(raw_preds_const)) < 1.0)
+    # Condition B: n = 60 >= 4 * 15 with constant raw preds (std < 1.0) -> True
+    raw_preds_const = np.full(60, 100.0)
+    assert (60 < 4 * min_leaf) or (float(np.std(raw_preds_const)) < 1.0)
 
     # Verify evaluate_decision enforces MANUAL_REVIEW + LIMITED_TRAINING_DATA + INDICATIVE_ONLY
     th_lim = fit_refusal_thresholds(

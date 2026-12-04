@@ -36,7 +36,7 @@ make test
 
 To train and calibrate on your own CSV files (`bonds.csv`, `trades.csv`, `curves.csv`, optional `rating_events.csv`) and valuate a batch CSV (outputs are labelled `is_synthetic_data: false`).
 
-*Minimum data note:* The hard minimum data limits (`>= 12` solved trades, `>= 6` unique dates, `>= 10` train trades, `>= 1` calibration trade) only allow the pipeline to execute and **do not imply reliable estimates** (small training sets may produce a near-constant ML model). Exact finite-sample conformal quantiles require at least **`4`**, **`9`**, and **`19`** calibration trades for **80%**, **90%**, and **95%** coverage respectively; smaller calibration sets return `null` bounds with `INSUFFICIENT_CALIBRATION` and `MANUAL_REVIEW`.
+*Minimum data note:* The hard minimum data limits (`>= 12` solved trades, `>= 6` unique dates, `>= 10` train trades, `>= 1` calibration trade) only allow the pipeline to execute and **do not imply reliable estimates**. Exact finite-sample conformal quantiles require at least **`4`**, **`9`**, and **`19`** calibration trades for **80%**, **90%**, and **95%** coverage respectively; smaller calibration sets return `null` bounds with `INSUFFICIENT_CALIBRATION` and `MANUAL_REVIEW`. Training sets below `4 * min_samples_leaf` (`< 60` rows) trigger `LIMITED_TRAINING_DATA` and `MANUAL_REVIEW` (`INDICATIVE_ONLY`), so both bonds in the 36-train-row illustrative sample below return `MANUAL_REVIEW`.
 
 ```bash
 python -m trustprice.cli evaluate-csv \

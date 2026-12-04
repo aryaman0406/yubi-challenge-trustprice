@@ -75,6 +75,7 @@ from trustprice.api.passport import (
 
 LOGGER = logging.getLogger(__name__)
 DEFAULT_ARTIFACT_PATH = Path(tempfile.gettempdir()) / "trustprice_engine_seed42.pkl"
+ARTIFACT_SCHEMA_VERSION = 2
 MAX_BATCH_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_BATCH_ROWS = 5000
 MAX_CURVE_GAP_DAYS = 7
@@ -122,6 +123,7 @@ class TrustPriceEngine:
     data_hash: str
     model_hash: str
     code_version_hash: str
+    artifact_version: int = ARTIFACT_SCHEMA_VERSION
     ready: bool = True
 
     @classmethod
@@ -248,7 +250,7 @@ class TrustPriceEngine:
             if spread_model.model is not None
             else np.zeros(len(X_train), dtype=np.float64)
         )
-        is_limited_train = (len(train_df) < 2 * min_samples_leaf) or (float(np.std(raw_train_preds)) < 1.0)
+        is_limited_train = (len(train_df) < 4 * min_samples_leaf) or (float(np.std(raw_train_preds)) < 1.0)
 
         refusal_thresholds = fit_refusal_thresholds(
             X_train=X_train,
@@ -422,6 +424,7 @@ class TrustPriceEngine:
                     and obj.train_end_date == DEFAULT_TRAIN_END_DATE
                     and obj.cal_end_date == DEFAULT_CAL_END_DATE
                     and bool(obj.data_hash)
+                    and getattr(obj, "artifact_version", 1) == ARTIFACT_SCHEMA_VERSION
                     and hasattr(obj.refusal_thresholds, "limited_training_data")
                     and isinstance(obj.refusal_thresholds.limited_training_data, bool)
                     and obj.ready

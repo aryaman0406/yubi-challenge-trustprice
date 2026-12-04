@@ -39,6 +39,12 @@ Real mistakes, flawed assumptions, or bugs caught during development are appende
 - **How found**: Caught by inspecting the `evaluate-csv` CLI output JSON.
 - **Fix**: Added `limited_training_data` check on `train` (`len(train_df) < 2 * min_samples_leaf` or `std(raw_train_preds) < 1.0` bps), forcing `MANUAL_REVIEW` (`INDICATIVE_ONLY`) with reason code `LIMITED_TRAINING_DATA`, and invalidated older artifacts lacking this field.
 
+## Entry 8 — Unverified `min_samples_leaf=20` Claim & `2 * min_samples_leaf` Missing 1-Split Example (Step 8)
+- **What**: Claimed without checking that `min_samples_leaf=20` made the ML model constant on `examples/custom_market/` (`36` train rows), and the `2 * min_samples_leaf` (`30`) threshold still allowed `CORP-HC-1` to return `QUOTE` even though `36` rows only allowed 1 split per tree and tuning tied with 0 splits.
+- **How found**: Diagnostics showed `best_params` actually had `min_samples_leaf=15`, `150` trees with `1` split each, and `std(raw_train_preds) = 31.02` bps, with both example bonds falling in the same `92.6521` bps leaf.
+- **Fix**: Raised the threshold to `4 * min_samples_leaf` (`60` rows for `min_samples_leaf=15`), bumped `ARTIFACT_SCHEMA_VERSION = 2` to invalidate older artifacts, and updated tests and docs.
+
+
 
 
 
