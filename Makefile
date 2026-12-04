@@ -2,7 +2,7 @@ IMAGE := trustprice:latest
 DOCKER_BUILD_FLAGS ?=
 DOCKER_RUN_FLAGS ?=
 
-.PHONY: build run test
+.PHONY: build run test bench
 
 build:
 	docker build $(DOCKER_BUILD_FLAGS) -t $(IMAGE) .
@@ -12,3 +12,6 @@ run: build
 
 test: build
 	docker run --rm $(IMAGE) pytest -v
+
+bench: build
+	docker run --rm $(IMAGE) python -m trustprice.bench_full
