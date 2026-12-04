@@ -17,3 +17,10 @@ Real mistakes, flawed assumptions, or bugs caught during development are appende
 - **How found**: Timed `evaluate_spread_models` on `seed=42` and inspected per-phase timings.
 - **Fix**: Replaced `IsotonicRegression` on 6 floats with exact Pool Adjacent Violators (PAVA) and hoisted the target-rating-independent `np.argsort` once per query using shift invariance.
 
+## Entry 4 — Historical `as_of_date` Look-Ahead in `conformal_static` API (Step 6)
+- **What**: `TrustPriceEngine.valuate()` allowed `method="conformal_static"` for any `as_of_date >= issue_date`, including dates before `DEFAULT_CAL_END_DATE` (`2025-07-14`).
+- **How found**: Caught during pre-Prompt-7 review of API date-guard logic.
+- **Effect**: Requesting `conformal_static` on dates inside `train` or `calibration` (`< 2025-07-14`) would have evaluated the fitted model, conformal calibrator, and refusal thresholds on dates whose future outcomes were used to fit/calibrate them.
+- **Fix**: Added an explicit guard in `TrustPriceEngine.valuate()` rejecting any `as_of_date < DEFAULT_CAL_END_DATE` (`2025-07-14`) across `/api/valuate`, `/api/batch`, `/api/stress`, and the CLI, with boundary tests at `2025-07-13` (rejected) and `2025-07-14` (accepted).
+
+

@@ -81,6 +81,7 @@ class TrustPriceEngine:
     """In-memory trained valuation engine (never retrains on requests)."""
 
     seed: int
+    n_bonds: int
     market: SyntheticMarketResult
     bond_specs: dict[str, BondSpec]
     daily_curves: dict[date, ZeroCurve]
@@ -101,9 +102,9 @@ class TrustPriceEngine:
     ready: bool = True
 
     @classmethod
-    def build_from_seed(cls, seed: int = 42) -> TrustPriceEngine:
+    def build_from_seed(cls, seed: int = 42, n_bonds: int = 120) -> TrustPriceEngine:
         """Generate synthetic market, train, calibrate, and precompute health metrics."""
-        market = generate_synthetic_market(seed=seed, n_bonds=120)
+        market = generate_synthetic_market(seed=seed, n_bonds=n_bonds)
         dataset = market.dataset
         bond_specs = build_bond_specs(dataset.bonds)
         daily_curves = build_daily_curves(dataset.curves)
@@ -254,6 +255,7 @@ class TrustPriceEngine:
 
         return cls(
             seed=seed,
+            n_bonds=n_bonds,
             market=market,
             bond_specs=bond_specs,
             daily_curves=daily_curves,
@@ -282,7 +284,12 @@ class TrustPriceEngine:
         return target
 
     @classmethod
-    def load_or_build(cls, seed: int = 42, path: Path | None = None) -> TrustPriceEngine:
+    def load_or_build(
+        cls,
+        seed: int = 42,
+        n_bonds: int = 120,
+        path: Path | None = None,
+    ) -> TrustPriceEngine:
         target = path or Path(os.environ.get("TRUSTPRICE_ARTIFACT_PATH", str(DEFAULT_ARTIFACT_PATH)))
         current_code_hash = compute_code_version_hash()
         if target.is_file():
@@ -292,13 +299,14 @@ class TrustPriceEngine:
                 if (
                     isinstance(obj, cls)
                     and obj.seed == seed
+                    and obj.n_bonds == n_bonds
                     and obj.code_version_hash == current_code_hash
                     and obj.ready
                 ):
                     return obj
             except Exception:
                 pass
-        engine = cls.build_from_seed(seed=seed)
+        engine = cls.build_from_seed(seed=seed, n_bonds=n_bonds)
         engine.save_artifact(target)
         return engine
 
@@ -336,6 +344,11 @@ class TrustPriceEngine:
             raise ValueError(f"interval_level must be one of {COVERAGE_LEVELS}")
 
         val_date = as_of_date or self.aci_state_as_of_date
+        if val_date < DEFAULT_CAL_END_DATE:
+            raise ValueError(
+                f"as_of_date ({val_date}) is earlier than calibration end ({DEFAULT_CAL_END_DATE}); "
+                "serving earlier dates would leak future training/calibration data."
+            )
         if method == "conformal_aci" and val_date != self.aci_state_as_of_date:
             raise ValueError(
                 f"conformal_aci state is frozen at {self.aci_state_as_of_date}; "

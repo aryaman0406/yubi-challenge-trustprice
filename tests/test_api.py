@@ -75,23 +75,37 @@ def test_passport_determinism_and_hashes(api_client: TestClient, shared_engine: 
     assert p1 == p2
 
 
-def test_aci_date_guard_rejects_other_dates(api_client: TestClient, shared_engine: TrustPriceEngine) -> None:
-    """conformal_aci rejects dates != aci_state_as_of_date; conformal_static works on historical dates."""
+def test_aci_and_static_date_guards(api_client: TestClient, shared_engine: TrustPriceEngine) -> None:
+    """conformal_aci serves only aci_state_as_of_date; conformal_static blocks dates < 2025-07-14."""
     df = shared_engine.market.dataset.bonds
     bid = str(df[df["maturity_date"] > date(2025, 12, 31)].iloc[0]["bond_id"])
 
-    bad = api_client.post(
+    bad_aci = api_client.post(
         "/api/valuate",
         json={"bond_id": bid, "as_of_date": "2025-09-01", "method": "conformal_aci"},
     )
-    assert bad.status_code == 400
-    assert "frozen" in bad.json()["detail"]
+    assert bad_aci.status_code == 400
+    assert "frozen" in bad_aci.json()["detail"]
 
-    ok = api_client.post(
+    # Exact calibration-end boundary: 2025-07-13 rejected, 2025-07-14 accepted
+    too_early = api_client.post(
+        "/api/valuate",
+        json={"bond_id": bid, "as_of_date": "2025-07-13", "method": "conformal_static"},
+    )
+    assert too_early.status_code == 400
+    assert "earlier than calibration end" in too_early.json()["detail"]
+
+    boundary_ok = api_client.post(
+        "/api/valuate",
+        json={"bond_id": bid, "as_of_date": "2025-07-14", "method": "conformal_static"},
+    )
+    assert boundary_ok.status_code == 200
+
+    ok_later = api_client.post(
         "/api/valuate",
         json={"bond_id": bid, "as_of_date": "2025-09-01", "method": "conformal_static"},
     )
-    assert ok.status_code == 200
+    assert ok_later.status_code == 200
 
 
 def test_stress_scenario_non_mutating_and_states_assumptions(
@@ -124,18 +138,21 @@ def test_batch_csv_validation_size_limit_and_formula_protection(
     resp_big = api_client.post("/api/batch", files={"file": ("big.csv", big_bytes, "text/csv")})
     assert resp_big.status_code == 413
 
-    # Mixed valid + invalid CSV rows
+    # Mixed valid + invalid CSV rows (including pre-calibration date as row-level error)
     csv_body = (
-        "bond_id,bond_type,issue_date,maturity_date,coupon_rate,frequency,day_count,face_value,sector,issuer_id,rating\n"
-        "C1,fixed,2024-01-01,2029-01-01,0.05,2,ACT/365F,100,Financials,NEW-ISS,A\n"
-        "C2,fixed,2026-01-01,2025-01-01,0.05,2,ACT/365F,100,Financials,NEW-ISS,A\n"
+        "bond_id,bond_type,issue_date,maturity_date,coupon_rate,frequency,day_count,face_value,sector,issuer_id,rating,as_of_date,method\n"
+        "C1,fixed,2024-01-01,2029-01-01,0.05,2,ACT/365F,100,Financials,NEW-ISS,A,2025-07-14,conformal_static\n"
+        "C2,fixed,2026-01-01,2025-01-01,0.05,2,ACT/365F,100,Financials,NEW-ISS,A,2025-07-14,conformal_static\n"
+        "C3,fixed,2024-01-01,2029-01-01,0.05,2,ACT/365F,100,Financials,NEW-ISS,A,2025-07-13,conformal_static\n"
     ).encode("utf-8")
     resp = api_client.post("/api/batch", files={"file": ("batch.csv", csv_body, "text/csv")})
     assert resp.status_code == 200
     data = resp.json()
     assert data["processed_count"] == 1
-    assert data["error_count"] == 1
+    assert data["error_count"] == 2
     assert data["errors"][0]["row_number"] == 2
+    assert data["errors"][1]["row_number"] == 3
+    assert "earlier than calibration end" in data["errors"][1]["reason"]
 
     # Formula injection protection & JSON finite guard
     assert sanitize_csv_cell("=SUM(A1)") == "'=SUM(A1)"
@@ -151,7 +168,7 @@ def test_batch_csv_validation_size_limit_and_formula_protection(
     assert rc == 0
     cli_data = json.loads(out_json.read_text(encoding="utf-8"))
     assert cli_data["processed_count"] == 1
-    assert cli_data["error_count"] == 1
+    assert cli_data["error_count"] == 2
 
 
 def test_model_health_endpoint(api_client: TestClient) -> None:
@@ -165,40 +182,48 @@ def test_model_health_endpoint(api_client: TestClient) -> None:
     assert "code_version_hash" in data["hashes"]
 
 
-def test_corrupt_or_stale_artifact_rebuilds_safely(tmp_path: Path, shared_engine: TrustPriceEngine) -> None:
-    """Corrupt or stale-hash startup artifacts are never served; load_or_build rebuilds safely."""
+def test_corrupt_stale_or_mismatched_artifact_rebuilds_safely(
+    tmp_path: Path, shared_engine: TrustPriceEngine
+) -> None:
+    """Corrupt, stale-hash, or mismatched (seed/n_bonds) artifacts are never served."""
     import pickle
 
     corrupt_path = tmp_path / "corrupt.pkl"
     corrupt_path.write_bytes(b"not-a-valid-pickle")
-    rebuilt_from_corrupt = TrustPriceEngine.load_or_build(seed=42, path=corrupt_path)
+    rebuilt_from_corrupt = TrustPriceEngine.load_or_build(seed=42, n_bonds=30, path=corrupt_path)
     assert rebuilt_from_corrupt.code_version_hash == shared_engine.code_version_hash
+    assert rebuilt_from_corrupt.n_bonds == 30
+
+    # A 30-bond artifact must never be loaded when n_bonds=35 is requested
+    rebuilt_mismatch = TrustPriceEngine.load_or_build(seed=42, n_bonds=35, path=corrupt_path)
+    assert rebuilt_mismatch.n_bonds == 35
 
     stale_path = tmp_path / "stale.pkl"
     stale_obj = TrustPriceEngine(
-        seed=shared_engine.seed,
-        market=shared_engine.market,
-        bond_specs=shared_engine.bond_specs,
-        daily_curves=shared_engine.daily_curves,
-        rating_timeline=shared_engine.rating_timeline,
-        history=shared_engine.history,
-        spread_model=shared_engine.spread_model,
-        sigma_estimator=shared_engine.sigma_estimator,
-        calibrator=shared_engine.calibrator,
-        aci_updater=shared_engine.aci_updater,
-        aci_state_as_of_date=shared_engine.aci_state_as_of_date,
-        refusal_thresholds=shared_engine.refusal_thresholds,
-        uncertainty_report=shared_engine.uncertainty_report,
-        refusal_period_summary=shared_engine.refusal_period_summary,
-        refusal_curve=shared_engine.refusal_curve,
-        data_hash=shared_engine.data_hash,
-        model_hash=shared_engine.model_hash,
+        seed=rebuilt_from_corrupt.seed,
+        n_bonds=30,
+        market=rebuilt_from_corrupt.market,
+        bond_specs=rebuilt_from_corrupt.bond_specs,
+        daily_curves=rebuilt_from_corrupt.daily_curves,
+        rating_timeline=rebuilt_from_corrupt.rating_timeline,
+        history=rebuilt_from_corrupt.history,
+        spread_model=rebuilt_from_corrupt.spread_model,
+        sigma_estimator=rebuilt_from_corrupt.sigma_estimator,
+        calibrator=rebuilt_from_corrupt.calibrator,
+        aci_updater=rebuilt_from_corrupt.aci_updater,
+        aci_state_as_of_date=rebuilt_from_corrupt.aci_state_as_of_date,
+        refusal_thresholds=rebuilt_from_corrupt.refusal_thresholds,
+        uncertainty_report=rebuilt_from_corrupt.uncertainty_report,
+        refusal_period_summary=rebuilt_from_corrupt.refusal_period_summary,
+        refusal_curve=rebuilt_from_corrupt.refusal_curve,
+        data_hash=rebuilt_from_corrupt.data_hash,
+        model_hash=rebuilt_from_corrupt.model_hash,
         code_version_hash="0000000000000000",
         ready=True,
     )
     with stale_path.open("wb") as f:
         pickle.dump(stale_obj, f)
 
-    rebuilt_from_stale = TrustPriceEngine.load_or_build(seed=42, path=stale_path)
+    rebuilt_from_stale = TrustPriceEngine.load_or_build(seed=42, n_bonds=30, path=stale_path)
     assert rebuilt_from_stale.code_version_hash == shared_engine.code_version_hash
 
