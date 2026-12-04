@@ -23,4 +23,11 @@ Real mistakes, flawed assumptions, or bugs caught during development are appende
 - **Effect**: Requesting `conformal_static` on dates inside `train` or `calibration` (`< 2025-07-14`) would have evaluated the fitted model, conformal calibrator, and refusal thresholds on dates whose future outcomes were used to fit/calibrate them.
 - **Fix**: Added an explicit guard in `TrustPriceEngine.valuate()` rejecting any `as_of_date < DEFAULT_CAL_END_DATE` (`2025-07-14`) across `/api/valuate`, `/api/batch`, `/api/stress`, and the CLI, with boundary tests at `2025-07-13` (rejected) and `2025-07-14` (accepted).
 
+## Entry 5 — Same-Day Outcome Look-Ahead in API ACI State (Step 6)
+- **What**: `TrustPriceEngine.build_from_seed()` updated `aci_updater` on `2025-12-30`'s own 17 trade outcomes and then labelled that post-update state `aci_state_as_of_date = 2025-12-30`.
+- **How found**: Diagnosed why `conformal_aci` returned `MANUAL_REVIEW` for all 107 active bonds at `2025-12-30` while walk-forward evaluation reported `11.8%` refusal on `2025-12-30`.
+- **Effect**: API valuations on `2025-12-30` used `2025-12-30`'s own outcomes (which pushed `alpha_80` and `alpha_90` to `0.005` and widened all 107 bonds past `144.78` bps), disagreeing with walk-forward evaluation.
+- **Fix**: Restricted `aci.update(...)` in `TrustPriceEngine.build_from_seed()` to `d < aci_state_date` (`2025-12-30`), and added tests verifying exact agreement with walk-forward evaluation and invariance to same-day/future outcomes.
+
+
 

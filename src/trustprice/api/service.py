@@ -199,6 +199,7 @@ class TrustPriceEngine:
         aci_hi90 = np.full(len(test_df), np.inf, dtype=np.float64)
         test_decisions = []
 
+        aci_state_date = max(daily_curves.keys())
         for d in sorted(set(test_dates.tolist())):
             qs_today = {t: aci.current_nested_quantiles(calibrator, t) for t in VALID_LIQUIDITY_TIERS}
             idx_d = np.where(test_dates == d)[0]
@@ -208,17 +209,18 @@ class TrustPriceEngine:
                 if q90 is not None:
                     aci_lo90[idx] = test_preds[idx] - q90 * test_sigmas[idx]
                     aci_hi90[idx] = test_preds[idx] + q90 * test_sigmas[idx]
-            for idx in idx_d:
-                act = test_actuals[idx]
-                t = str(test_tiers[idx])
-                for l_idx in range(len(COVERAGE_LEVELS)):
-                    q_l, _ = qs_today[t][l_idx]
-                    if q_l is None:
-                        aci.update(l_idx, False)
-                    else:
-                        lo_l = test_preds[idx] - q_l * test_sigmas[idx]
-                        hi_l = test_preds[idx] + q_l * test_sigmas[idx]
-                        aci.update(l_idx, bool(act < lo_l or act > hi_l))
+            if d < aci_state_date:
+                for idx in idx_d:
+                    act = test_actuals[idx]
+                    t = str(test_tiers[idx])
+                    for l_idx in range(len(COVERAGE_LEVELS)):
+                        q_l, _ = qs_today[t][l_idx]
+                        if q_l is None:
+                            aci.update(l_idx, False)
+                        else:
+                            lo_l = test_preds[idx] - q_l * test_sigmas[idx]
+                            hi_l = test_preds[idx] + q_l * test_sigmas[idx]
+                            aci.update(l_idx, bool(act < lo_l or act > hi_l))
 
         for idx, r in enumerate(test_df.itertuples(index=False)):
             w90 = float(aci_hi90[idx] - aci_lo90[idx]) if np.isfinite(aci_lo90[idx]) else None
