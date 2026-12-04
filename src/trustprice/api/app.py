@@ -102,7 +102,7 @@ def create_app(engine: TrustPriceEngine | None = None) -> FastAPI:
     def list_bonds(request: Request) -> dict[str, Any]:
         eng = _require_engine(request)
         as_of = eng.aci_state_as_of_date
-        df = eng.market.dataset.bonds
+        df = eng.dataset.bonds
         active = df[(df["issue_date"] <= as_of) & (df["maturity_date"] > as_of)].copy()
         records = []
         for r in active.itertuples(index=False):
@@ -119,13 +119,13 @@ def create_app(engine: TrustPriceEngine | None = None) -> FastAPI:
                     "sector": str(r.sector),
                     "issuer_id": str(r.issuer_id),
                     "rating": str(r.rating),
-                    "liquidity_tier": eng.market.bond_liquidity.get(bid, "semi_liquid"),
+                    "liquidity_tier": eng.bond_liquidity.get(bid, "semi_liquid"),
                 }
             )
         return ensure_finite_json(
             {
                 "aci_state_as_of_date": as_of.isoformat(),
-                "is_synthetic_data": True,
+                "is_synthetic_data": eng.is_synthetic,
                 "bonds": records,
             }
         )

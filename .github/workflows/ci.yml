@@ -18,6 +18,16 @@ jobs:
         run: |
           make test DOCKER_BUILD_FLAGS="--no-cache"
 
+      - name: Run documented custom-CSV CLI workflow in Docker
+        run: |
+          docker run --rm trustprice:latest python -m trustprice.cli evaluate-csv \
+            --bonds examples/custom_market/bonds.csv \
+            --trades examples/custom_market/trades.csv \
+            --curves examples/custom_market/curves.csv \
+            --rating-events examples/custom_market/rating_events.csv \
+            --batch examples/custom_market/batch_val.csv \
+            --output /tmp/custom_valuations.json
+
       - name: Time uncached build + sample evaluation + make run (must be <= 180s)
         run: |
           set -euo pipefail

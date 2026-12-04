@@ -1,0 +1,7 @@
+bond_id,bond_type,issue_date,maturity_date,coupon_rate,frequency,day_count,face_value,sector,issuer_id,rating
+CORP-HC-1,fixed,2021-01-15,2027-01-15,0.055,2,ACT/365F,100.0,Healthcare,HC-ISS-1,A
+CORP-LOG-2,fixed,2021-06-01,2026-06-01,0.062,2,30/360,100.0,Logistics,LOG-ISS-1,BBB
+CORP-TEL-3,zero,2022-01-10,2026-01-10,0.0,0,ACT/365F,100.0,Telecom,TEL-ISS-1,AA
+CORP-HC-4,amortising,2021-03-01,2025-09-01,0.068,2,ACT/ACT_ISDA,100.0,Healthcare,HC-ISS-2,BB
+CORP-LOG-5,fixed,2022-02-01,2028-02-01,0.059,1,30/360,100.0,Logistics,LOG-ISS-2,A
+CORP-TEL-6,fixed,2021-09-15,2027-09-15,0.072,2,ACT/365F,100.0,Telecom,TEL-ISS-2,BBB

@@ -22,6 +22,7 @@ COPY pyproject.toml ./
 COPY src/trustprice ./src/trustprice
 COPY tests ./tests
 COPY docs ./docs
+COPY examples ./examples
 COPY README.md SUBMISSION.md ./
 COPY --from=web-builder /app/src/web/dist ./src/web/dist
 

@@ -54,7 +54,7 @@ def test_refusal_decision_combination_and_unbounded(shared_engine: TrustPriceEng
 def test_passport_determinism_and_hashes(api_client: TestClient, shared_engine: TrustPriceEngine) -> None:
     """Same input produces identical passport fields (excluding generated_at) with valid hashes."""
     as_of = shared_engine.aci_state_as_of_date
-    df = shared_engine.market.dataset.bonds
+    df = shared_engine.dataset.bonds
     bid = str(df[df["maturity_date"] > as_of].iloc[0]["bond_id"])
 
     r1 = api_client.post("/api/valuate", json={"bond_id": bid, "method": "conformal_aci", "interval_level": 0.90})
@@ -77,7 +77,7 @@ def test_passport_determinism_and_hashes(api_client: TestClient, shared_engine: 
 
 def test_aci_and_static_date_guards(api_client: TestClient, shared_engine: TrustPriceEngine) -> None:
     """conformal_aci serves only aci_state_as_of_date; conformal_static blocks dates < 2025-07-14."""
-    df = shared_engine.market.dataset.bonds
+    df = shared_engine.dataset.bonds
     bid = str(df[df["maturity_date"] > date(2025, 12, 31)].iloc[0]["bond_id"])
 
     bad_aci = api_client.post(
@@ -120,9 +120,9 @@ def test_stress_scenario_non_mutating_and_states_assumptions(
 ) -> None:
     """POST /api/stress returns before/after with assumptions without mutating stored data."""
     as_of = shared_engine.aci_state_as_of_date
-    df = shared_engine.market.dataset.bonds
+    df = shared_engine.dataset.bonds
     bid = str(df[df["maturity_date"] > as_of].iloc[0]["bond_id"])
-    trades_before = len(shared_engine.market.dataset.trades)
+    trades_before = len(shared_engine.dataset.trades)
 
     resp = api_client.post(
         "/api/stress",
@@ -133,7 +133,7 @@ def test_stress_scenario_non_mutating_and_states_assumptions(
     assert len(payload["assumptions"]) >= 3
     assert payload["after"]["point_spread_bps"] > payload["before"]["point_spread_bps"]
     assert payload["after"]["point_clean_price"] < payload["before"]["point_clean_price"]
-    assert len(shared_engine.market.dataset.trades) == trades_before
+    assert len(shared_engine.dataset.trades) == trades_before
 
 
 def test_batch_csv_validation_size_limit_and_formula_protection(
@@ -209,7 +209,11 @@ def test_corrupt_stale_or_mismatched_artifact_rebuilds_safely(
     stale_obj = TrustPriceEngine(
         seed=rebuilt_from_corrupt.seed,
         n_bonds=30,
-        market=rebuilt_from_corrupt.market,
+        is_synthetic=rebuilt_from_corrupt.is_synthetic,
+        train_end_date=rebuilt_from_corrupt.train_end_date,
+        cal_end_date=rebuilt_from_corrupt.cal_end_date,
+        dataset=rebuilt_from_corrupt.dataset,
+        bond_liquidity=rebuilt_from_corrupt.bond_liquidity,
         bond_specs=rebuilt_from_corrupt.bond_specs,
         daily_curves=rebuilt_from_corrupt.daily_curves,
         rating_timeline=rebuilt_from_corrupt.rating_timeline,
@@ -245,7 +249,7 @@ def test_aci_api_matches_walk_forward_eval_on_all_active_bonds(shared_engine: Tr
     from trustprice.uncertainty.refusal import evaluate_decision
 
     as_of = shared_engine.aci_state_as_of_date
-    df = shared_engine.market.dataset.bonds
+    df = shared_engine.dataset.bonds
     active = df[(df["issue_date"] <= as_of) & (df["maturity_date"] > as_of)]
     assert len(active) == 107
 
@@ -253,7 +257,7 @@ def test_aci_api_matches_walk_forward_eval_on_all_active_bonds(shared_engine: Tr
     for r in active.itertuples(index=False):
         bid = str(r.bond_id)
         pit_r = point_in_time_rating(bid, as_of, str(r.rating), shared_engine.rating_timeline)
-        tier = shared_engine.market.bond_liquidity[bid]
+        tier = shared_engine.bond_liquidity[bid]
         spec = shared_engine.bond_specs[bid]
         tenor = (spec.maturity_date - as_of).days / 365.0
 
@@ -304,14 +308,14 @@ def test_same_day_or_future_outcomes_do_not_change_api_result(shared_engine: Tru
     from trustprice.models.features import TradeHistoryIndex, solve_observed_trade_spreads
 
     as_of = shared_engine.aci_state_as_of_date
-    df = shared_engine.market.dataset.bonds
+    df = shared_engine.dataset.bonds
     bid = str(df[df["maturity_date"] > as_of].iloc[0]["bond_id"])
 
     p_before = shared_engine.valuate_existing_bond(bid, method="conformal_aci", interval_level=0.90)
 
     # Append synthetic same-day and future trades into a cloned TradeHistoryIndex
     solved = solve_observed_trade_spreads(
-        shared_engine.market.dataset,
+        shared_engine.dataset,
         shared_engine.bond_specs,
         shared_engine.daily_curves,
         shared_engine.rating_timeline,

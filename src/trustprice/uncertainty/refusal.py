@@ -127,6 +127,8 @@ def evaluate_decision(
     sigma_bps: float,
     staleness_factor: float,
     thresholds: RefusalThresholds,
+    curve_gap_days: int = 0,
+    max_curve_gap_days: int = 7,
 ) -> DecisionResult:
     """Apply explicit three-way decision rules and collect all matching reason codes."""
     eff_comp = float(x_row[EFF_COMP_IDX])
@@ -164,6 +166,9 @@ def evaluate_decision(
         review_reasons.append("STALE_TRADE_HISTORY")
     elif days_stale >= thresholds.caution_max_days_stale:
         caution_reasons.append("STALE_TRADE_HISTORY")
+
+    if curve_gap_days > max_curve_gap_days:
+        caution_reasons.append("STALE_CURVE")
 
     all_reasons = review_reasons + [r for r in caution_reasons if r not in review_reasons]
 

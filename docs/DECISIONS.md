@@ -66,6 +66,12 @@
 - **Artifact Trust Boundary**: The startup pickle artifact is created only by our own container (`eval_sample.py` / `TrustPriceEngine.load_or_build`) and is never loaded from user input; missing, corrupt, or mismatched (`seed`, `n_bonds`, `code_version_hash`) artifacts trigger a safe rebuild.
 - **ACI Sensitivity & Upward Nesting Limitation**: Under per-trade ACI updates (`gamma = 0.02`), a single day's burst of noisy/outlier trades can swing `alpha_t` sharply: after the final day's (`2025-12-30`) 17 trade outcomes, `alpha_80` and `alpha_90` hit the `0.005` floor, and upward nesting (`q(80) <= q(90) <= q(95)`) lets `alpha_80 = 0.005` widen the 90% and 95% intervals enough to push all 107 active bonds into `MANUAL_REVIEW`. Freezing the API's `2025-12-30` ACI state strictly before `2025-12-30`'s own outcomes eliminates same-day look-ahead, while leaving this structural sensitivity as a known limitation. *Possible fixes (untested future work)*: daily-batch ACI updates using mean daily miscoverage, separate per-level `gamma` scaling, or capping downward nesting propagation.
 
+## Step 8: Custom-CSV Workflow & Adversarial Hardening
+
+- **Custom-CSV Splits & Minimum Data Requirements**: `TrustPriceEngine.build_from_dataset()` derives `train` / `calibration` / `test` boundaries from the dataset's own sorted unique trade dates (55% / 20% / 25% by date when not explicitly supplied), requiring at least 12 solved trades, 6 unique trade dates, 10 training trades, and 1 calibration trade. These minimums only allow the code to run and **do not imply reliable estimates** (small training sets may yield a near-constant ML model). Exact finite-sample conformal quantiles require at least **`4`**, **`9`**, and **`19`** calibration trades for **80%**, **90%**, and **95%** coverage respectively; below those counts, `SplitConformalCalibrator` returns `null` bounds with `INSUFFICIENT_CALIBRATION` and `MANUAL_REVIEW`. Missing ratings in `train` are interpolated along the monotonic rating ladder, and observable liquidity tiers are inferred from `train` trade counts (`>=15` liquid, `>=4` semi_liquid, else illiquid).
+- **Curve Bounds & `STALE_CURVE`**: Requests with `as_of_date > max(curve_date)` are rejected; dates within `[min_curve_date, max_curve_date]` resolve the latest curve `<= as_of_date` (allowing weekends/holidays) and flag `STALE_CURVE` if the gap exceeds `7` days.
+
+
 
 
 

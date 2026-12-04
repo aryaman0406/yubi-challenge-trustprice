@@ -107,6 +107,8 @@ class ValuationPassport(BaseModel):
     bond_id: str
     as_of_date: date
     aci_state_as_of_date: date
+    train_end_date: date | None = None
+    cal_end_date: date | None = None
     method: str
     interval_level: float
     is_synthetic_data: bool = True

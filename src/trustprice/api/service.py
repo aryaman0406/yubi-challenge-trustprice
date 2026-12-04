@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import math
 import os
 import pickle
@@ -31,6 +32,7 @@ from trustprice.data import (
     RATING_TO_INT,
     VALID_LIQUIDITY_TIERS,
     VALID_RATINGS,
+    MarketDataset,
     RowError,
     SyntheticMarketResult,
     generate_synthetic_market,
@@ -71,9 +73,26 @@ from trustprice.api.passport import (
     compute_model_hash,
 )
 
+LOGGER = logging.getLogger(__name__)
 DEFAULT_ARTIFACT_PATH = Path(tempfile.gettempdir()) / "trustprice_engine_seed42.pkl"
 MAX_BATCH_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_BATCH_ROWS = 5000
+MAX_CURVE_GAP_DAYS = 7
+
+
+def _infer_liquidity_from_train(bonds_df: pd.DataFrame, train_df: pd.DataFrame) -> dict[str, str]:
+    """Infer observable liquidity tier strictly from train trade counts (zero leakage)."""
+    counts = train_df["bond_id"].astype(str).value_counts().to_dict() if not train_df.empty else {}
+    tiers: dict[str, str] = {}
+    for bid in bonds_df["bond_id"].astype(str):
+        c = int(counts.get(bid, 0))
+        if c >= 15:
+            tiers[bid] = "liquid"
+        elif c >= 4:
+            tiers[bid] = "semi_liquid"
+        else:
+            tiers[bid] = "illiquid"
+    return tiers
 
 
 @dataclass
@@ -82,7 +101,11 @@ class TrustPriceEngine:
 
     seed: int
     n_bonds: int
-    market: SyntheticMarketResult
+    is_synthetic: bool
+    train_end_date: date
+    cal_end_date: date
+    dataset: MarketDataset
+    bond_liquidity: dict[str, str]
     bond_specs: dict[str, BondSpec]
     daily_curves: dict[date, ZeroCurve]
     rating_timeline: dict[str, list[tuple[date, str]]]
@@ -93,7 +116,7 @@ class TrustPriceEngine:
     aci_updater: AdaptiveConformalUpdater
     aci_state_as_of_date: date
     refusal_thresholds: RefusalThresholds
-    uncertainty_report: UncertaintyReport
+    uncertainty_report: UncertaintyReport | None
     refusal_period_summary: list[dict[str, Any]]
     refusal_curve: list[dict[str, Any]]
     data_hash: str
@@ -102,10 +125,25 @@ class TrustPriceEngine:
     ready: bool = True
 
     @classmethod
-    def build_from_seed(cls, seed: int = 42, n_bonds: int = 120) -> TrustPriceEngine:
-        """Generate synthetic market, train, calibrate, and precompute health metrics."""
-        market = generate_synthetic_market(seed=seed, n_bonds=n_bonds)
-        dataset = market.dataset
+    def build_from_dataset(
+        cls,
+        dataset: MarketDataset,
+        *,
+        train_end: date | None = None,
+        cal_end: date | None = None,
+        seed: int = 42,
+        bond_liquidity: dict[str, str] | None = None,
+        market_result: SyntheticMarketResult | None = None,
+        verbose: bool = True,
+    ) -> TrustPriceEngine:
+        """Train, calibrate, and build an engine strictly from the supplied MarketDataset."""
+        if dataset.bonds.empty:
+            raise ValueError("Cannot build engine: bonds table is empty")
+        if dataset.curves.empty:
+            raise ValueError("Cannot build engine: curves table is empty")
+        if dataset.trades.empty:
+            raise ValueError("Cannot build engine: trades table is empty")
+
         bond_specs = build_bond_specs(dataset.bonds)
         daily_curves = build_daily_curves(dataset.curves)
         rating_timeline = build_rating_timeline(dataset.rating_events)
@@ -113,21 +151,62 @@ class TrustPriceEngine:
             dataset, bond_specs=bond_specs, daily_curves=daily_curves, rating_timeline=rating_timeline
         )
         all_solved = solved.trades
-        train_df = all_solved[all_solved["trade_date"] < DEFAULT_TRAIN_END_DATE].reset_index(drop=True)
-        cal_df = all_solved[
-            (all_solved["trade_date"] >= DEFAULT_TRAIN_END_DATE)
-            & (all_solved["trade_date"] < DEFAULT_CAL_END_DATE)
-        ].reset_index(drop=True)
-        test_df = all_solved[all_solved["trade_date"] >= DEFAULT_CAL_END_DATE].reset_index(drop=True)
+        if all_solved.empty or len(all_solved) < 12:
+            raise ValueError(
+                f"Insufficient solvable trades ({len(all_solved)}); require at least 12 solved trades."
+            )
 
+        unique_dates = sorted(all_solved["trade_date"].unique())
+        if len(unique_dates) < 6:
+            raise ValueError(
+                f"Insufficient unique trade dates ({len(unique_dates)}); require at least 6 dates for train/cal/test."
+            )
+
+        if train_end is None or cal_end is None:
+            t_idx = max(3, min(len(unique_dates) - 3, int(round(0.55 * len(unique_dates)))))
+            c_idx = max(t_idx + 1, min(len(unique_dates) - 1, int(round(0.75 * len(unique_dates)))))
+            chosen_train_end = train_end or unique_dates[t_idx]
+            chosen_cal_end = cal_end or unique_dates[c_idx]
+        else:
+            chosen_train_end = train_end
+            chosen_cal_end = cal_end
+
+        if chosen_cal_end <= chosen_train_end:
+            raise ValueError(
+                f"cal_end ({chosen_cal_end}) must be strictly after train_end ({chosen_train_end})"
+            )
+
+        train_df = all_solved[all_solved["trade_date"] < chosen_train_end].reset_index(drop=True)
+        cal_df = all_solved[
+            (all_solved["trade_date"] >= chosen_train_end)
+            & (all_solved["trade_date"] < chosen_cal_end)
+        ].reset_index(drop=True)
+        test_df = all_solved[all_solved["trade_date"] >= chosen_cal_end].reset_index(drop=True)
+
+        if len(train_df) < 10:
+            raise ValueError(
+                f"Insufficient training trades before {chosen_train_end} ({len(train_df)} < 10)."
+            )
+        if len(cal_df) < 1:
+            raise ValueError(
+                f"Insufficient calibration trades in [{chosen_train_end}, {chosen_cal_end}) ({len(cal_df)} < 1)."
+            )
+
+        if verbose:
+            print(
+                f"[TrustPrice] Split dates: train_end={chosen_train_end} (n={len(train_df)}), "
+                f"cal_end={chosen_cal_end} (n={len(cal_df)}), test_n={len(test_df)}, "
+                f"synthetic={dataset.is_synthetic}"
+            )
+
+        tiers_map = bond_liquidity if bond_liquidity is not None else _infer_liquidity_from_train(dataset.bonds, train_df)
         spread_model = MonotonicSpreadModel(seed=seed).fit(train_df, dataset.bonds)
         sigma_est = SigmaEstimator(seed=seed).fit(train_df, dataset.bonds)
         history = TradeHistoryIndex(all_solved)
         calibrator = SplitConformalCalibrator(sigma_est).calibrate(
-            cal_df, dataset.bonds, spread_model, history, market.bond_liquidity
+            cal_df, dataset.bonds, spread_model, history, tiers_map
         )
 
-        # Build train & cal feature matrices for refusal threshold fitting (train/cal ONLY)
         bonds_meta = {
             str(r.bond_id): (float(r.coupon_rate), str(r.bond_type), str(r.day_count))
             for r in dataset.bonds.itertuples(index=False)
@@ -159,7 +238,7 @@ class TrustPriceEngine:
         cal_sigmas = sigma_est.predict_sigma_from_full_features(X_cal)
         cal_widths_90 = np.empty(len(cal_df), dtype=np.float64)
         for i, r in enumerate(cal_df.itertuples(index=False)):
-            tier = market.bond_liquidity.get(str(r.bond_id), "illiquid")
+            tier = tiers_map.get(str(r.bond_id), "illiquid")
             q90, _ = calibrator.nested_quantiles_for_tier(tier)[1]
             cal_widths_90[i] = (2.0 * q90 * cal_sigmas[i]) if q90 is not None else np.inf
 
@@ -171,94 +250,108 @@ class TrustPriceEngine:
             cal_widths_90_bps=cal_widths_90,
         )
 
-        # Walk-forward ACI on test observed trades to arrive at the frozen end-of-dataset ACI state
         aci = AdaptiveConformalUpdater()
-        test_preds, _, _, _, _, _ = spread_model.predict_batch(
-            [
-                BondQuery(
-                    bond_id=str(r.bond_id),
-                    as_of_date=r.trade_date,
-                    rating=str(r.rating),
-                    sector=str(r.sector),
-                    tenor_years=float(r.tenor_years),
-                    coupon_rate=bonds_meta[str(r.bond_id)][0],
-                    bond_type=bonds_meta[str(r.bond_id)][1],
-                    day_count=bonds_meta[str(r.bond_id)][2],
-                )
-                for r in test_df.itertuples(index=False)
-            ],
-            history,
-        )
-        X_test = _extract_X(test_df)
-        test_sigmas = sigma_est.predict_sigma_from_full_features(X_test)
-        test_dates = test_df["trade_date"].to_numpy()
-        test_actuals = test_df["observed_spread_bps"].to_numpy(dtype=np.float64)
-        test_tiers = np.array([market.bond_liquidity.get(str(b), "illiquid") for b in test_df["bond_id"]])
-
-        aci_lo90 = np.full(len(test_df), -np.inf, dtype=np.float64)
-        aci_hi90 = np.full(len(test_df), np.inf, dtype=np.float64)
-        test_decisions = []
-
         aci_state_date = max(daily_curves.keys())
-        for d in sorted(set(test_dates.tolist())):
-            qs_today = {t: aci.current_nested_quantiles(calibrator, t) for t in VALID_LIQUIDITY_TIERS}
-            idx_d = np.where(test_dates == d)[0]
-            for idx in idx_d:
-                t = str(test_tiers[idx])
-                q90, _ = qs_today[t][1]
-                if q90 is not None:
-                    aci_lo90[idx] = test_preds[idx] - q90 * test_sigmas[idx]
-                    aci_hi90[idx] = test_preds[idx] + q90 * test_sigmas[idx]
-            if d < aci_state_date:
-                for idx in idx_d:
-                    act = test_actuals[idx]
-                    t = str(test_tiers[idx])
-                    for l_idx in range(len(COVERAGE_LEVELS)):
-                        q_l, _ = qs_today[t][l_idx]
-                        if q_l is None:
-                            aci.update(l_idx, False)
-                        else:
-                            lo_l = test_preds[idx] - q_l * test_sigmas[idx]
-                            hi_l = test_preds[idx] + q_l * test_sigmas[idx]
-                            aci.update(l_idx, bool(act < lo_l or act > hi_l))
+        period_summary: list[dict[str, Any]] = []
+        refusal_curve: list[dict[str, Any]] = []
 
-        for idx, r in enumerate(test_df.itertuples(index=False)):
-            w90 = float(aci_hi90[idx] - aci_lo90[idx]) if np.isfinite(aci_lo90[idx]) else None
-            days_val = float(X_test[idx, FEATURE_COLUMNS.index("days_since_last_bond_trade")])
-            dec = evaluate_decision(
-                X_test[idx],
-                sector=str(r.sector),
-                issuer_id=str(r.issuer_id),
-                interval_width_bps=w90,
-                sigma_bps=float(test_sigmas[idx]),
-                staleness_factor=sigma_est.staleness_factor(days_val),
-                thresholds=refusal_thresholds,
+        if not test_df.empty:
+            test_preds, _, _, _, _, _ = spread_model.predict_batch(
+                [
+                    BondQuery(
+                        bond_id=str(r.bond_id),
+                        as_of_date=r.trade_date,
+                        rating=str(r.rating),
+                        sector=str(r.sector),
+                        tenor_years=float(r.tenor_years),
+                        coupon_rate=bonds_meta[str(r.bond_id)][0],
+                        bond_type=bonds_meta[str(r.bond_id)][1],
+                        day_count=bonds_meta[str(r.bond_id)][2],
+                    )
+                    for r in test_df.itertuples(index=False)
+                ],
+                history,
             )
-            test_decisions.append(dec.decision)
+            X_test = _extract_X(test_df)
+            test_sigmas = sigma_est.predict_sigma_from_full_features(X_test)
+            test_dates = test_df["trade_date"].to_numpy()
+            test_actuals = test_df["observed_spread_bps"].to_numpy(dtype=np.float64)
+            test_tiers = np.array([tiers_map.get(str(b), "illiquid") for b in test_df["bond_id"]])
 
-        period_df, curve_df = summarize_refusal_performance(
-            actual=test_actuals,
-            pred=test_preds,
-            lo_90=aci_lo90,
-            hi_90=aci_hi90,
-            decisions=test_decisions,
-            dates=test_df["trade_date"].tolist(),
-            seed=seed,
-        )
+            aci_lo90 = np.full(len(test_df), -np.inf, dtype=np.float64)
+            aci_hi90 = np.full(len(test_df), np.inf, dtype=np.float64)
+            test_decisions = []
 
-        uncertainty_report = evaluate_uncertainty(market)
+            for d in sorted(set(test_dates.tolist())):
+                qs_today = {t: aci.current_nested_quantiles(calibrator, t) for t in VALID_LIQUIDITY_TIERS}
+                idx_d = np.where(test_dates == d)[0]
+                for idx in idx_d:
+                    t = str(test_tiers[idx])
+                    q90, _ = qs_today[t][1]
+                    if q90 is not None:
+                        aci_lo90[idx] = test_preds[idx] - q90 * test_sigmas[idx]
+                        aci_hi90[idx] = test_preds[idx] + q90 * test_sigmas[idx]
+                if d < aci_state_date:
+                    for idx in idx_d:
+                        act = test_actuals[idx]
+                        t = str(test_tiers[idx])
+                        for l_idx in range(len(COVERAGE_LEVELS)):
+                            q_l, _ = qs_today[t][l_idx]
+                            if q_l is None:
+                                aci.update(l_idx, False)
+                            else:
+                                lo_l = test_preds[idx] - q_l * test_sigmas[idx]
+                                hi_l = test_preds[idx] + q_l * test_sigmas[idx]
+                                aci.update(l_idx, bool(act < lo_l or act > hi_l))
+
+            for idx, r in enumerate(test_df.itertuples(index=False)):
+                w90 = float(aci_hi90[idx] - aci_lo90[idx]) if np.isfinite(aci_lo90[idx]) else None
+                days_val = float(X_test[idx, FEATURE_COLUMNS.index("days_since_last_bond_trade")])
+                dec = evaluate_decision(
+                    X_test[idx],
+                    sector=str(r.sector),
+                    issuer_id=str(r.issuer_id),
+                    interval_width_bps=w90,
+                    sigma_bps=float(test_sigmas[idx]),
+                    staleness_factor=sigma_est.staleness_factor(days_val),
+                    thresholds=refusal_thresholds,
+                )
+                test_decisions.append(dec.decision)
+
+            if market_result is not None:
+                period_df, curve_df = summarize_refusal_performance(
+                    actual=test_actuals,
+                    pred=test_preds,
+                    lo_90=aci_lo90,
+                    hi_90=aci_hi90,
+                    decisions=test_decisions,
+                    dates=test_df["trade_date"].tolist(),
+                    seed=seed,
+                )
+                period_summary = period_df.to_dict(orient="records")
+                refusal_curve = curve_df.to_dict(orient="records")
+
+        uncertainty_report = evaluate_uncertainty(market_result) if market_result is not None else None
+        cal_sources = {
+            tier: {lvl: src for lvl, (_, src) in zip(COVERAGE_LEVELS, calibrator.nested_quantiles_for_tier(tier))}
+            for tier in VALID_LIQUIDITY_TIERS
+        }
         code_hash = compute_code_version_hash()
         data_hash = compute_dataframe_hash(dataset.trades)
         model_hash = compute_model_hash(
             spread_model.best_params,
             sigma_est.staleness_coef,
-            uncertainty_report.calibration_sources,
+            cal_sources,
         )
 
         return cls(
             seed=seed,
-            n_bonds=n_bonds,
-            market=market,
+            n_bonds=len(dataset.bonds),
+            is_synthetic=dataset.is_synthetic,
+            train_end_date=chosen_train_end,
+            cal_end_date=chosen_cal_end,
+            dataset=dataset,
+            bond_liquidity=tiers_map,
             bond_specs=bond_specs,
             daily_curves=daily_curves,
             rating_timeline=rating_timeline,
@@ -267,15 +360,29 @@ class TrustPriceEngine:
             sigma_estimator=sigma_est,
             calibrator=calibrator,
             aci_updater=aci,
-            aci_state_as_of_date=max(daily_curves.keys()),
+            aci_state_as_of_date=aci_state_date,
             refusal_thresholds=refusal_thresholds,
             uncertainty_report=uncertainty_report,
-            refusal_period_summary=period_df.to_dict(orient="records"),
-            refusal_curve=curve_df.to_dict(orient="records"),
+            refusal_period_summary=period_summary,
+            refusal_curve=refusal_curve,
             data_hash=data_hash,
             model_hash=model_hash,
             code_version_hash=code_hash,
             ready=True,
+        )
+
+    @classmethod
+    def build_from_seed(cls, seed: int = 42, n_bonds: int = 120) -> TrustPriceEngine:
+        """Generate synthetic market, train, calibrate, and precompute health metrics."""
+        market = generate_synthetic_market(seed=seed, n_bonds=n_bonds)
+        return cls.build_from_dataset(
+            market.dataset,
+            train_end=DEFAULT_TRAIN_END_DATE,
+            cal_end=DEFAULT_CAL_END_DATE,
+            seed=seed,
+            bond_liquidity=market.bond_liquidity,
+            market_result=market,
+            verbose=False,
         )
 
     def save_artifact(self, path: Path | None = None) -> Path:
@@ -303,23 +410,33 @@ class TrustPriceEngine:
                     and obj.seed == seed
                     and obj.n_bonds == n_bonds
                     and obj.code_version_hash == current_code_hash
+                    and obj.train_end_date == DEFAULT_TRAIN_END_DATE
+                    and obj.cal_end_date == DEFAULT_CAL_END_DATE
+                    and bool(obj.data_hash)
                     and obj.ready
                 ):
                     return obj
-            except Exception:
-                pass
+                LOGGER.warning("TrustPrice artifact %s failed metadata/hash check; rebuilding.", target)
+            except Exception as exc:
+                LOGGER.warning("Failed to load TrustPrice artifact %s (%s); rebuilding.", target, exc)
         engine = cls.build_from_seed(seed=seed, n_bonds=n_bonds)
         engine.save_artifact(target)
         return engine
 
-    def _resolve_curve(self, as_of_date: date) -> ZeroCurve:
+    def _resolve_curve(self, as_of_date: date) -> tuple[ZeroCurve, int]:
+        """Resolve curve <= as_of_date within [min_curve_date, max_curve_date] and return gap days."""
+        max_curve_date = max(self.daily_curves.keys())
+        if as_of_date > max_curve_date:
+            raise ValueError(
+                f"as_of_date ({as_of_date}) is beyond the last available curve date ({max_curve_date})."
+            )
         if as_of_date in self.daily_curves:
-            return self.daily_curves[as_of_date]
-        # Latest curve strictly <= as_of_date (never future curves)
+            return self.daily_curves[as_of_date], 0
         prior_dates = [d for d in self.daily_curves if d <= as_of_date]
         if not prior_dates:
             raise ValueError(f"No government curve available on or before {as_of_date}")
-        return self.daily_curves[max(prior_dates)]
+        latest = max(prior_dates)
+        return self.daily_curves[latest], (as_of_date - latest).days
 
     def valuate(
         self,
@@ -346,9 +463,9 @@ class TrustPriceEngine:
             raise ValueError(f"interval_level must be one of {COVERAGE_LEVELS}")
 
         val_date = as_of_date or self.aci_state_as_of_date
-        if val_date < DEFAULT_CAL_END_DATE:
+        if val_date < self.cal_end_date:
             raise ValueError(
-                f"as_of_date ({val_date}) is earlier than calibration end ({DEFAULT_CAL_END_DATE}); "
+                f"as_of_date ({val_date}) is earlier than calibration end ({self.cal_end_date}); "
                 "serving earlier dates would leak future training/calibration data."
             )
         if method == "conformal_aci" and val_date != self.aci_state_as_of_date:
@@ -367,7 +484,7 @@ class TrustPriceEngine:
         if not math.isfinite(spread_shock_bps):
             raise ValueError("spread_shock_bps must be finite")
 
-        curve = self._resolve_curve(val_date)
+        curve, curve_gap_days = self._resolve_curve(val_date)
         tenor_years = (bond_spec.maturity_date - val_date).days / 365.0
         query = BondQuery(
             bond_id=bond_spec.bond_id,
@@ -449,6 +566,8 @@ class TrustPriceEngine:
             sigma_bps=sigma,
             staleness_factor=stale_factor,
             thresholds=self.refusal_thresholds,
+            curve_gap_days=curve_gap_days,
+            max_curve_gap_days=MAX_CURVE_GAP_DAYS,
         )
 
         comps = [
@@ -466,9 +585,11 @@ class TrustPriceEngine:
             bond_id=bond_spec.bond_id,
             as_of_date=val_date,
             aci_state_as_of_date=self.aci_state_as_of_date,
+            train_end_date=self.train_end_date,
+            cal_end_date=self.cal_end_date,
             method=method,
             interval_level=interval_level,
-            is_synthetic_data=True,
+            is_synthetic_data=self.is_synthetic,
             inputs={
                 "bond_type": bond_spec.bond_type.value,
                 "issue_date": bond_spec.issue_date.isoformat(),
@@ -513,9 +634,9 @@ class TrustPriceEngine:
         if bond_id not in self.bond_specs:
             raise ValueError(f"Unknown bond_id '{bond_id}'")
         val_date = as_of_date or self.aci_state_as_of_date
-        row = self.market.dataset.bonds.loc[self.market.dataset.bonds["bond_id"] == bond_id].iloc[0]
+        row = self.dataset.bonds.loc[self.dataset.bonds["bond_id"] == bond_id].iloc[0]
         pit_rating = point_in_time_rating(bond_id, val_date, str(row["rating"]), self.rating_timeline)
-        tier = self.market.bond_liquidity.get(bond_id, "semi_liquid")
+        tier = self.bond_liquidity.get(bond_id, "semi_liquid")
         return self.valuate(
             bond_spec=self.bond_specs[bond_id],
             sector=str(row["sector"]),
@@ -545,11 +666,11 @@ class TrustPriceEngine:
         before = self.valuate_existing_bond(
             bond_id=bond_id, as_of_date=val_date, method=method, interval_level=interval_level
         )
-        row = self.market.dataset.bonds.loc[self.market.dataset.bonds["bond_id"] == bond_id].iloc[0]
+        row = self.dataset.bonds.loc[self.dataset.bonds["bond_id"] == bond_id].iloc[0]
         base_rating = point_in_time_rating(bond_id, val_date, str(row["rating"]), self.rating_timeline)
         new_rating_idx = min(RATING_TO_INT[base_rating] + rating_downgrade_steps, len(VALID_RATINGS) - 1)
         new_rating = VALID_RATINGS[new_rating_idx]
-        tier = self.market.bond_liquidity.get(bond_id, "semi_liquid")
+        tier = self.bond_liquidity.get(bond_id, "semi_liquid")
 
         after = self.valuate(
             bond_spec=self.bond_specs[bond_id],

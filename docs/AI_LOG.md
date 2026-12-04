@@ -29,5 +29,11 @@ Real mistakes, flawed assumptions, or bugs caught during development are appende
 - **Effect**: API valuations on `2025-12-30` used `2025-12-30`'s own outcomes (which pushed `alpha_80` and `alpha_90` to `0.005` and widened all 107 bonds past `144.78` bps), disagreeing with walk-forward evaluation.
 - **Fix**: Restricted `aci.update(...)` in `TrustPriceEngine.build_from_seed()` to `d < aci_state_date` (`2025-12-30`), and added tests verifying exact agreement with walk-forward evaluation and invariance to same-day/future outcomes.
 
+## Entry 6 — Hardcoded 2024–2025 Dates & Missing Custom-CSV Training Workflow (Step 8 Audit)
+- **What**: `TrustPriceEngine` only exposed `build_from_seed()` and hardcoded `DEFAULT_TRAIN_END_DATE` (`2025-02-24`) and `DEFAULT_CAL_END_DATE` (`2025-07-14`), preventing evaluators from training, calibrating, and valuing on custom CSVs with different date ranges (e.g. `2022–2023`).
+- **How found**: Caught during Step 8 hostile audit and reproduced by `test_adversarial_custom_2022_2023_dataset_workflow_supported`.
+- **Fix**: Added `TrustPriceEngine.build_from_dataset()` (deriving chronological splits from the dataset's own unique dates, validating minimum data requirements, and preserving `is_synthetic_data=False`), `cli.py evaluate-csv`, `examples/custom_market/` (`2022–2023`), curve upper-bound/`STALE_CURVE` checks, and artifact load warning logs.
+
+
 
 

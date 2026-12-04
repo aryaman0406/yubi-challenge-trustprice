@@ -29,3 +29,21 @@ To run the automated test suite inside Docker:
 ```bash
 make test
 ```
+
+## Bring Your Own Data (Custom CSV Workflow)
+
+> **Illustrative Sample Notice:** The files in `examples/custom_market/` are an **illustrative synthetic sample** for testing the CLI pipeline and are **not real market data**.
+
+To train and calibrate on your own CSV files (`bonds.csv`, `trades.csv`, `curves.csv`, optional `rating_events.csv`) and valuate a batch CSV (outputs are labelled `is_synthetic_data: false`).
+
+*Minimum data note:* The hard minimum data limits (`>= 12` solved trades, `>= 6` unique dates, `>= 10` train trades, `>= 1` calibration trade) only allow the pipeline to execute and **do not imply reliable estimates** (small training sets may produce a near-constant ML model). Exact finite-sample conformal quantiles require at least **`4`**, **`9`**, and **`19`** calibration trades for **80%**, **90%**, and **95%** coverage respectively; smaller calibration sets return `null` bounds with `INSUFFICIENT_CALIBRATION` and `MANUAL_REVIEW`.
+
+```bash
+python -m trustprice.cli evaluate-csv \
+  --bonds examples/custom_market/bonds.csv \
+  --trades examples/custom_market/trades.csv \
+  --curves examples/custom_market/curves.csv \
+  --rating-events examples/custom_market/rating_events.csv \
+  --batch examples/custom_market/batch_val.csv \
+  --output /tmp/custom_valuations.json
+```
