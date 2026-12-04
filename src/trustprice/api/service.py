@@ -242,12 +242,21 @@ class TrustPriceEngine:
             q90, _ = calibrator.nested_quantiles_for_tier(tier)[1]
             cal_widths_90[i] = (2.0 * q90 * cal_sigmas[i]) if q90 is not None else np.inf
 
+        min_samples_leaf = int(spread_model.best_params["min_samples_leaf"])
+        raw_train_preds = (
+            spread_model.model.predict(X_train)
+            if spread_model.model is not None
+            else np.zeros(len(X_train), dtype=np.float64)
+        )
+        is_limited_train = (len(train_df) < 2 * min_samples_leaf) or (float(np.std(raw_train_preds)) < 1.0)
+
         refusal_thresholds = fit_refusal_thresholds(
             X_train=X_train,
             train_sectors=set(train_df["sector"].astype(str).unique()),
             train_issuers=set(train_df["issuer_id"].astype(str).unique()),
             X_cal=X_cal,
             cal_widths_90_bps=cal_widths_90,
+            limited_training_data=is_limited_train,
         )
 
         aci = AdaptiveConformalUpdater()
@@ -413,6 +422,8 @@ class TrustPriceEngine:
                     and obj.train_end_date == DEFAULT_TRAIN_END_DATE
                     and obj.cal_end_date == DEFAULT_CAL_END_DATE
                     and bool(obj.data_hash)
+                    and hasattr(obj.refusal_thresholds, "limited_training_data")
+                    and isinstance(obj.refusal_thresholds.limited_training_data, bool)
                     and obj.ready
                 ):
                     return obj

@@ -34,6 +34,12 @@ Real mistakes, flawed assumptions, or bugs caught during development are appende
 - **How found**: Caught during Step 8 hostile audit and reproduced by `test_adversarial_custom_2022_2023_dataset_workflow_supported`.
 - **Fix**: Added `TrustPriceEngine.build_from_dataset()` (deriving chronological splits from the dataset's own unique dates, validating minimum data requirements, and preserving `is_synthetic_data=False`), `cli.py evaluate-csv`, `examples/custom_market/` (`2022–2023`), curve upper-bound/`STALE_CURVE` checks, and artifact load warning logs.
 
+## Entry 7 — Near-Constant ML Model Could Return `QUOTE` on Small Training Sets (Step 8 Review)
+- **What**: On the 36-trade `examples/custom_market/` training set, `min_samples_leaf=20` prevented any tree split (`36 < 2*20`), causing the ML model to output a constant `92.6521` bps spread while `CORP-HC-1` still returned `QUOTE`.
+- **How found**: Caught by inspecting the `evaluate-csv` CLI output JSON.
+- **Fix**: Added `limited_training_data` check on `train` (`len(train_df) < 2 * min_samples_leaf` or `std(raw_train_preds) < 1.0` bps), forcing `MANUAL_REVIEW` (`INDICATIVE_ONLY`) with reason code `LIMITED_TRAINING_DATA`, and invalidated older artifacts lacking this field.
+
+
 
 
 

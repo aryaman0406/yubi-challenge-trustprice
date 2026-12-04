@@ -49,6 +49,7 @@ class RefusalThresholds:
     review_max_days_stale: float
     caution_max_width_bps: float
     review_max_width_bps: float
+    limited_training_data: bool
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,7 @@ def fit_refusal_thresholds(
     train_issuers: set[str],
     X_cal: np.ndarray,
     cal_widths_90_bps: np.ndarray,
+    limited_training_data: bool = False,
 ) -> RefusalThresholds:
     """Fit OOD statistics on train and refusal thresholds on calibration percentiles only."""
     ood_train = X_train[:, OOD_FEATURE_INDICES]
@@ -110,6 +112,7 @@ def fit_refusal_thresholds(
         review_max_days_stale=review_max_days,
         caution_max_width_bps=caution_max_width,
         review_max_width_bps=review_max_width,
+        limited_training_data=limited_training_data,
     )
 
 
@@ -137,6 +140,9 @@ def evaluate_decision(
 
     review_reasons: list[str] = []
     caution_reasons: list[str] = []
+
+    if thresholds.limited_training_data:
+        review_reasons.append("LIMITED_TRAINING_DATA")
 
     if interval_width_bps is None or not math.isfinite(interval_width_bps):
         review_reasons.append("UNBOUNDED_INTERVAL")

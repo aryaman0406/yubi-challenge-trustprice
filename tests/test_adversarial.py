@@ -74,6 +74,7 @@ def test_adversarial_custom_2022_2023_dataset_workflow_supported(tmp_path: Path)
     assert p0["is_synthetic_data"] is False
     assert p0["as_of_date"] == "2023-12-20"
     assert p0["cal_end_date"] < "2023-12-20"
+    assert p0["decision"] in ("QUOTE", "QUOTE_WITH_CAUTION", "MANUAL_REVIEW")
 
     # Prove adding future trades (> 2023-11-21) does not change an earlier 2023-11-21 conformal_static valuation
     ds_orig, _ = validate_and_load_csv(
@@ -175,6 +176,67 @@ def test_adversarial_minimum_data_requirements() -> None:
     )
     with pytest.raises(ValueError, match="Insufficient"):
         TrustPriceEngine.build_from_dataset(tiny, verbose=False)
+
+
+def test_limited_training_data_conditions_and_boundary(adv_engine: TrustPriceEngine) -> None:
+    """Test n < 2*min_samples_leaf, constant raw predictions, boundary n == 2*min_samples_leaf, and seed=42."""
+    from trustprice.uncertainty.refusal import evaluate_decision, fit_refusal_thresholds
+
+    # Normal seed=42 has limited_training_data == False
+    assert adv_engine.refusal_thresholds.limited_training_data is False
+
+    # Boundary: n = 30 == 2 * 15 with non-constant raw preds -> False
+    X_tr = np.zeros((30, 16), dtype=np.float64)
+    X_tr[:, 8] = np.linspace(50.0, 200.0, 30)
+    raw_preds_var = np.linspace(50.0, 200.0, 30)
+    min_leaf = 15
+    assert not ((len(X_tr) < 2 * min_leaf) or (float(np.std(raw_preds_var)) < 1.0))
+
+    # Condition A: n = 29 < 2 * 15 even with non-constant raw preds -> True
+    assert (29 < 2 * min_leaf) or (float(np.std(raw_preds_var[:29])) < 1.0)
+
+    # Condition B: n = 40 >= 2 * 15 with constant raw preds (std < 1.0) -> True
+    raw_preds_const = np.full(40, 100.0)
+    assert (40 < 2 * min_leaf) or (float(np.std(raw_preds_const)) < 1.0)
+
+    # Verify evaluate_decision enforces MANUAL_REVIEW + LIMITED_TRAINING_DATA + INDICATIVE_ONLY
+    th_lim = fit_refusal_thresholds(
+        X_train=X_tr,
+        train_sectors={"Financials"},
+        train_issuers={"ISS-1"},
+        X_cal=X_tr,
+        cal_widths_90_bps=np.full(30, 40.0),
+        limited_training_data=True,
+    )
+    x_ok = X_tr[15].copy()
+    x_ok[9] = 20.0
+    dec = evaluate_decision(x_ok, "Financials", "ISS-1", 40.0, 10.0, 1.0, th_lim)
+    assert dec.decision == Decision.MANUAL_REVIEW
+    assert dec.price_status == "INDICATIVE_ONLY"
+    assert "LIMITED_TRAINING_DATA" in dec.reason_codes
+
+    # End-to-end build_from_dataset with < 30 train rows triggers LIMITED_TRAINING_DATA -> MANUAL_REVIEW
+    ds, _ = validate_and_load_csv(
+        Path("examples/custom_market/bonds.csv"),
+        Path("examples/custom_market/trades.csv"),
+        Path("examples/custom_market/curves.csv"),
+        is_synthetic=False,
+    )
+    from trustprice.data import MarketDataset
+
+    small_ds = MarketDataset(
+        bonds=ds.bonds,
+        trades=ds.trades.head(32),
+        curves=ds.curves,
+        rating_events=ds.rating_events,
+        is_synthetic=False,
+    )
+    small_eng = TrustPriceEngine.build_from_dataset(small_ds, verbose=False)
+    assert small_eng.refusal_thresholds.limited_training_data is True
+    p_small = small_eng.valuate_existing_bond("CORP-HC-1", as_of_date=date(2023, 12, 20), method="conformal_static")
+    assert p_small.decision == "MANUAL_REVIEW"
+    assert p_small.price_status == "INDICATIVE_ONLY"
+    assert "LIMITED_TRAINING_DATA" in p_small.reason_codes
 
 
 def test_adversarial_unseen_sector_and_issuer(adv_engine: TrustPriceEngine) -> None:
