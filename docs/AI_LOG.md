@@ -49,3 +49,8 @@ Real mistakes, flawed assumptions, or bugs caught during development are appende
 
 
 
+
+## Entry 9 — Stale UI Results on Error/Input Change & Forced Stress Staleness Override (Phase 1)
+- **What**: The AI-written UI kept the previous bond's price, decision, and Passport tab populated after a rejected valuation or input change, always sent `staleness_days_override` in Stress Lab (changing `BOND-0001` from `QUOTE_WITH_CAUTION` to `QUOTE` even at zero shock/notches), and used a green banner even when `processed_count == 0`.
+- **How found**: Caught during manual testing of the running web UI.
+- **Fix**: Added request-counter invalidation and input-change clearing in `ValuationDesk`, `StressLab`, and `CsvUpload`, added an opt-in `"Override staleness"` checkbox (off by default, omitting `staleness_days_override` when unchecked), and differentiated red/amber/green CSV status banners.

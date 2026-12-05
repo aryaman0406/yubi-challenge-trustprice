@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { uploadBatchCsv } from "../api";
 import type { BatchResponse } from "../types";
 import { DecisionBadge } from "./ValuationDesk";
@@ -8,6 +8,7 @@ export default function CsvUpload({ defaultAsOfDate }: { defaultAsOfDate: string
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BatchResponse | null>(null);
+  const reqIdRef = useRef(0);
 
   function handleDownloadSample() {
     const dt = defaultAsOfDate || "2025-12-30";
@@ -29,15 +30,21 @@ export default function CsvUpload({ defaultAsOfDate }: { defaultAsOfDate: string
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
+    const reqId = ++reqIdRef.current;
+    setResult(null);
     setLoading(true);
     setError(null);
     try {
       const res = await uploadBatchCsv(file);
+      if (reqId !== reqIdRef.current) return;
       setResult(res);
     } catch (err: unknown) {
+      if (reqId !== reqIdRef.current) return;
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   }
 
@@ -56,12 +63,22 @@ export default function CsvUpload({ defaultAsOfDate }: { defaultAsOfDate: string
             type="file"
             accept=".csv,text/csv"
             aria-label="Upload batch CSV file"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              reqIdRef.current += 1;
+              setResult(null);
+              setError(null);
+              setLoading(false);
+              setFile(e.target.files?.[0] ?? null);
+            }}
           />
           <button type="submit" className="btn btn-primary" disabled={!file || loading}>
             {loading ? "Processing..." : "Upload & Valuate"}
           </button>
         </form>
+        <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "10px 0 0" }}>
+          All dates (<code>issue_date</code>, <code>maturity_date</code>, <code>as_of_date</code>) must use{" "}
+          <code>YYYY-MM-DD</code> format.
+        </p>
       </section>
 
       {error && (
@@ -80,7 +97,15 @@ export default function CsvUpload({ defaultAsOfDate }: { defaultAsOfDate: string
 
       {result && (
         <>
-          <div className="banner banner-ok">
+          <div
+            className={`banner ${
+              result.processed_count === 0
+                ? "banner-bad"
+                : result.error_count > 0
+                ? "banner-warn"
+                : "banner-ok"
+            }`}
+          >
             Processed <strong>{result.processed_count}</strong> bond(s); rejected{" "}
             <strong>{result.error_count}</strong> row(s).
           </div>

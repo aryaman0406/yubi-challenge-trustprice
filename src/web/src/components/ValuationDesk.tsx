@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { valuateBond } from "../api";
 import type { BondListItem, ValuationPassport } from "../types";
 
@@ -6,7 +6,7 @@ interface Props {
   bonds: BondListItem[];
   defaultAsOfDate: string;
   passport: ValuationPassport | null;
-  onPassportChange: (p: ValuationPassport) => void;
+  onPassportChange: (p: ValuationPassport | null) => void;
 }
 
 export function DecisionBadge({ decision }: { decision: ValuationPassport["decision"] }) {
@@ -47,6 +47,14 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reqIdRef = useRef(0);
+
+  function invalidateResult() {
+    reqIdRef.current += 1;
+    onPassportChange(null);
+    setError(null);
+    setLoading(false);
+  }
 
   useEffect(() => {
     if (!selectedBondId && bonds.length > 0) {
@@ -62,6 +70,8 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const reqId = ++reqIdRef.current;
+    onPassportChange(null);
     setLoading(true);
     setError(null);
     try {
@@ -91,11 +101,15 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
               interval_level: intervalLevel,
             };
       const result = await valuateBond(payload);
+      if (reqId !== reqIdRef.current) return;
       onPassportChange(result);
     } catch (err: unknown) {
+      if (reqId !== reqIdRef.current) return;
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   }
 
@@ -110,14 +124,14 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
             <button
               type="button"
               className={`btn ${mode === "picker" ? "btn-primary" : ""}`}
-              onClick={() => setMode("picker")}
+              onClick={() => { invalidateResult(); setMode("picker"); }}
             >
               Universe Picker ({bonds.length})
             </button>
             <button
               type="button"
               className={`btn ${mode === "custom" ? "btn-primary" : ""}`}
-              onClick={() => setMode("custom")}
+              onClick={() => { invalidateResult(); setMode("custom"); }}
             >
               Custom Bond Form
             </button>
@@ -129,7 +143,7 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
             {mode === "picker" ? (
               <label className="field">
                 Bond
-                <select value={selectedBondId} onChange={(e) => setSelectedBondId(e.target.value)} disabled={bonds.length === 0}>
+                <select value={selectedBondId} onChange={(e) => { invalidateResult(); setSelectedBondId(e.target.value); }} disabled={bonds.length === 0}>
                   {bonds.map((b) => (
                     <option key={b.bond_id} value={b.bond_id}>
                       {b.bond_id} ({b.rating}, {b.sector}, {b.liquidity_tier})
@@ -141,11 +155,11 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
               <>
                 <label className="field">
                   Bond ID
-                  <input value={customId} onChange={(e) => setCustomId(e.target.value)} required />
+                  <input value={customId} onChange={(e) => { invalidateResult(); setCustomId(e.target.value); }} required />
                 </label>
                 <label className="field">
                   Type
-                  <select value={bondType} onChange={(e) => setBondType(e.target.value)}>
+                  <select value={bondType} onChange={(e) => { invalidateResult(); setBondType(e.target.value); }}>
                     <option value="fixed">fixed</option>
                     <option value="zero">zero</option>
                     <option value="amortising">amortising</option>
@@ -153,19 +167,19 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
                 </label>
                 <label className="field">
                   Issue Date
-                  <input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} required />
+                  <input type="date" value={issueDate} onChange={(e) => { invalidateResult(); setIssueDate(e.target.value); }} required />
                 </label>
                 <label className="field">
                   Maturity Date
-                  <input type="date" value={maturityDate} onChange={(e) => setMaturityDate(e.target.value)} required />
+                  <input type="date" value={maturityDate} onChange={(e) => { invalidateResult(); setMaturityDate(e.target.value); }} required />
                 </label>
                 <label className="field">
                   Coupon Rate
-                  <input type="number" step="0.0001" value={couponRate} onChange={(e) => setCouponRate(e.target.value)} required />
+                  <input type="number" step="0.0001" value={couponRate} onChange={(e) => { invalidateResult(); setCouponRate(e.target.value); }} required />
                 </label>
                 <label className="field">
                   Frequency
-                  <select value={frequency} onChange={(e) => setFrequency(e.target.value)}>
+                  <select value={frequency} onChange={(e) => { invalidateResult(); setFrequency(e.target.value); }}>
                     <option value="0">0 (Zero)</option>
                     <option value="1">1 (Annual)</option>
                     <option value="2">2 (Semi)</option>
@@ -175,7 +189,7 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
                 </label>
                 <label className="field">
                   Day Count
-                  <select value={dayCount} onChange={(e) => setDayCount(e.target.value)}>
+                  <select value={dayCount} onChange={(e) => { invalidateResult(); setDayCount(e.target.value); }}>
                     <option value="ACT/365F">ACT/365F</option>
                     <option value="30/360">30/360</option>
                     <option value="ACT/ACT_ISDA">ACT/ACT_ISDA</option>
@@ -183,7 +197,7 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
                 </label>
                 <label className="field">
                   Sector
-                  <select value={sector} onChange={(e) => setSector(e.target.value)}>
+                  <select value={sector} onChange={(e) => { invalidateResult(); setSector(e.target.value); }}>
                     <option value="Financials">Financials</option>
                     <option value="Utilities">Utilities</option>
                     <option value="Industrials">Industrials</option>
@@ -193,11 +207,11 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
                 </label>
                 <label className="field">
                   Issuer ID
-                  <input value={issuerId} onChange={(e) => setIssuerId(e.target.value)} required />
+                  <input value={issuerId} onChange={(e) => { invalidateResult(); setIssuerId(e.target.value); }} required />
                 </label>
                 <label className="field">
                   Rating
-                  <select value={rating} onChange={(e) => setRating(e.target.value)}>
+                  <select value={rating} onChange={(e) => { invalidateResult(); setRating(e.target.value); }}>
                     {["AAA", "AA", "A", "BBB", "BB", "B"].map((r) => (
                       <option key={r} value={r}>{r}</option>
                     ))}
@@ -205,7 +219,7 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
                 </label>
                 <label className="field">
                   Liquidity Tier
-                  <select value={tier} onChange={(e) => setTier(e.target.value)}>
+                  <select value={tier} onChange={(e) => { invalidateResult(); setTier(e.target.value); }}>
                     <option value="liquid">liquid</option>
                     <option value="semi_liquid">semi_liquid</option>
                     <option value="illiquid">illiquid</option>
@@ -216,18 +230,18 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
 
             <label className="field">
               As-Of Date (ACI: {defaultAsOfDate})
-              <input type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)} required />
+              <input type="date" value={asOfDate} onChange={(e) => { invalidateResult(); setAsOfDate(e.target.value); }} required />
             </label>
             <label className="field">
               Method
-              <select value={method} onChange={(e) => setMethod(e.target.value as "conformal_aci" | "conformal_static")}>
+              <select value={method} onChange={(e) => { invalidateResult(); setMethod(e.target.value as "conformal_aci" | "conformal_static"); }}>
                 <option value="conformal_aci">conformal_aci (frozen {defaultAsOfDate})</option>
                 <option value="conformal_static">conformal_static (&gt;= 2025-07-14)</option>
               </select>
             </label>
             <label className="field">
               Confidence Level
-              <select value={intervalLevel} onChange={(e) => setIntervalLevel(Number(e.target.value))}>
+              <select value={intervalLevel} onChange={(e) => { invalidateResult(); setIntervalLevel(Number(e.target.value)); }}>
                 <option value={0.8}>80%</option>
                 <option value={0.9}>90%</option>
                 <option value={0.95}>95%</option>
@@ -258,6 +272,13 @@ export default function ValuationDesk({ bonds, defaultAsOfDate, passport, onPass
       {passport && (
         <>
           <section className="card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
+              <div style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                Result for <strong style={{ color: "var(--text)" }}>{passport.bond_id}</strong> &middot; As-Of{" "}
+                <strong style={{ color: "var(--text)" }}>{passport.as_of_date}</strong> &middot; Method{" "}
+                <strong style={{ color: "var(--text)" }}>{passport.method}</strong>
+              </div>
+            </div>
             {passport.decision === "MANUAL_REVIEW" && (
               <div className="indicative-hero" role="status">
                 INDICATIVE ONLY — MANUAL REVIEW REQUIRED (DO NOT AUTO-QUOTE)

@@ -347,3 +347,31 @@ def test_same_day_or_future_outcomes_do_not_change_api_result(shared_engine: Tru
     d2.pop("generated_at")
     assert d1 == d2
 
+
+def test_stress_zero_shock_zero_notches_no_staleness_override_identity(
+    shared_engine: TrustPriceEngine,
+) -> None:
+    """Zero shock, zero notches, and omitted staleness override produce identical before/after outputs."""
+    app = create_app(engine=shared_engine)
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/stress",
+            json={
+                "bond_id": "BOND-0001",
+                "spread_shock_bps": 0.0,
+                "rating_downgrade_steps": 0,
+                "as_of_date": shared_engine.aci_state_as_of_date.isoformat(),
+                "method": "conformal_aci",
+                "interval_level": 0.90,
+            },
+        )
+    assert resp.status_code == 200
+    body = resp.json()
+    before = body["before"]
+    after = body["after"]
+    assert after["point_spread_bps"] == before["point_spread_bps"]
+    assert after["intervals"] == before["intervals"]
+    assert after["decision"] == before["decision"]
+    assert after["reason_codes"] == before["reason_codes"]
+
+

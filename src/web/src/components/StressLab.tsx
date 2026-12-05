@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { runStress } from "../api";
 import type { BondListItem, StressResponse } from "../types";
 import { DecisionBadge } from "./ValuationDesk";
@@ -15,10 +15,19 @@ export default function StressLab({
   const [bondId, setBondId] = useState(bonds[0]?.bond_id ?? "");
   const [shockBps, setShockBps] = useState(150);
   const [downgradeSteps, setDowngradeSteps] = useState(1);
+  const [overrideStaleness, setOverrideStaleness] = useState(false);
   const [stalenessDays, setStalenessDays] = useState(60);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<StressResponse | null>(null);
+  const reqIdRef = useRef(0);
+
+  function invalidateResult() {
+    reqIdRef.current += 1;
+    setResult(null);
+    setError(null);
+    setLoading(false);
+  }
 
   useEffect(() => {
     if (!bondId && bonds.length > 0) {
@@ -35,6 +44,8 @@ export default function StressLab({
   async function handleRun(e: React.FormEvent) {
     e.preventDefault();
     if (!bondId) return;
+    const reqId = ++reqIdRef.current;
+    setResult(null);
     setLoading(true);
     setError(null);
     try {
@@ -42,16 +53,20 @@ export default function StressLab({
         bond_id: bondId,
         spread_shock_bps: shockBps,
         rating_downgrade_steps: downgradeSteps,
-        staleness_days_override: stalenessDays,
+        ...(overrideStaleness ? { staleness_days_override: stalenessDays } : {}),
         as_of_date: defaultAsOfDate || undefined,
         method: "conformal_aci",
         interval_level: 0.9,
       });
+      if (reqId !== reqIdRef.current) return;
       setResult(res);
     } catch (err: unknown) {
+      if (reqId !== reqIdRef.current) return;
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) {
+        setLoading(false);
+      }
     }
   }
 
@@ -71,7 +86,7 @@ export default function StressLab({
           <div className="form-grid">
             <label className="field">
               Bond
-              <select value={bondId} onChange={(e) => setBondId(e.target.value)} disabled={bonds.length === 0}>
+              <select value={bondId} onChange={(e) => { invalidateResult(); setBondId(e.target.value); }} disabled={bonds.length === 0}>
                 {bonds.map((b) => (
                   <option key={b.bond_id} value={b.bond_id}>
                     {b.bond_id} ({b.rating}, {b.sector})
@@ -88,7 +103,7 @@ export default function StressLab({
                 max={500}
                 step={25}
                 value={shockBps}
-                onChange={(e) => setShockBps(Number(e.target.value))}
+                onChange={(e) => { invalidateResult(); setShockBps(Number(e.target.value)); }}
               />
             </label>
 
@@ -101,21 +116,33 @@ export default function StressLab({
                 max={5}
                 step={1}
                 value={downgradeSteps}
-                onChange={(e) => setDowngradeSteps(Number(e.target.value))}
+                onChange={(e) => { invalidateResult(); setDowngradeSteps(Number(e.target.value)); }}
               />
             </label>
 
-            <label className="field">
-              Staleness Override: {stalenessDays} days
+            <div className="field">
+              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={overrideStaleness}
+                  onChange={(e) => { invalidateResult(); setOverrideStaleness(e.target.checked); }}
+                />
+                Override staleness
+              </label>
+              <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                {overrideStaleness ? `Explicit override: ${stalenessDays} days` : "actual trade history"}
+              </span>
               <input
                 type="range"
                 min={0}
                 max={365}
                 step={5}
                 value={stalenessDays}
-                onChange={(e) => setStalenessDays(Number(e.target.value))}
+                disabled={!overrideStaleness}
+                aria-label="Staleness Override Days"
+                onChange={(e) => { invalidateResult(); setStalenessDays(Number(e.target.value)); }}
               />
-            </label>
+            </div>
           </div>
 
           <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 0 }}>
