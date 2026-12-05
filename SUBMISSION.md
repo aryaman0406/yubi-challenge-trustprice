@@ -1,7 +1,11 @@
 Submission Header: Problem 2: Illiquid Asset Valuation & Uncertainty Calibration
+
 Candidate Name: Aryaman Garg
+
 Institution & Roll Identifier: VIT Bhopal University | 23BCE10871
+
 GitHub Repository Link: https://github.com/aryaman0406/yubi-challenge-trustprice
+
 Target Commit Hash: 984eed7ded011b26f0f7c1733d522b063981b6dc
 
 ## 1. Problem Definition

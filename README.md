@@ -25,7 +25,7 @@ TrustPrice values non-actively traded fixed-income bonds, produces calibrated un
 make run
 ```
 
-This builds the multi-stage Docker image, runs `python -m trustprice.eval_sample` (`seed=42`), and serves the API and UI on `http://localhost:8000`. In GitHub Actions CI (`ubuntu-24.04`), the uncached `make run` + `eval_sample` + health-check step is gated at `<= 180s` (observed full CI workflows ran in `1m 1s`–`2m 42s`, including tests).
+This builds the multi-stage Docker image, runs `python -m trustprice.eval_sample` (`seed=42`), and serves the API and UI on `http://localhost:8000`. In GitHub Actions CI (`ubuntu-24.04`), the uncached `make run` + `eval_sample` + health-check step is gated at `<= 180s`.
 
 The `http://localhost:8000` UI (one-line pitch: *"A bond valuation engine that knows when it doesn't know."*) provides five views with light/dark themes:
 - **Valuation Desk**: desktop two-column layout (compact left input panel, right results workspace; single column at `440px`), one-time initial auto-valuation of `BOND-0005`, quick example buttons (`BOND-0001`, `BOND-0005`, `BOND-0006`), custom bond form, decision banner, shared-axis nested `80%`/`90%`/`95%` SVG interval chart, risk metrics, and comparable trades.
