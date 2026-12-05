@@ -31,6 +31,26 @@ export function DecisionBadge({ decision }: { decision: ValuationPassport["decis
 }
 
 function IntervalChart({ passport }: { passport: ValuationPassport }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [chartWidth, setChartWidth] = useState(640);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setChartWidth(w);
+    };
+    update();
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
   const available = [...passport.intervals]
     .filter(
       (iv) =>
@@ -48,7 +68,7 @@ function IntervalChart({ passport }: { passport: ValuationPassport }) {
 
   if (available.length === 0) {
     return (
-      <div className="banner banner-bad" role="status">
+      <div ref={containerRef} className="banner banner-bad" role="status">
         All interval levels are <strong>Unavailable (INSUFFICIENT_CALIBRATION)</strong> and are not drawn.
       </div>
     );
@@ -65,22 +85,24 @@ function IntervalChart({ passport }: { passport: ValuationPassport }) {
   const domMin = rawMin - pad;
   const domMax = rawMax + pad;
 
-  const leftPad = 52;
-  const rightPad = 20;
-  const width = 640;
-  const plotW = width - leftPad - rightPad;
+  const width = Math.max(260, chartWidth);
+  const leftPad = 42;
+  const rightPad = 12;
+  const plotW = Math.max(120, width - leftPad - rightPad);
   const toX = (v: number) => leftPad + ((v - domMin) / (domMax - domMin)) * plotW;
 
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => domMin + t * (domMax - domMin));
+  const tickFracs = width < 460 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
+  const ticks = tickFracs.map((t) => domMin + t * (domMax - domMin));
   const ptX = toX(passport.point_spread_bps);
-  const labelX = Math.min(Math.max(ptX, leftPad + 54), width - rightPad - 54);
+  const labelHalf = 58;
+  const labelX = Math.min(Math.max(ptX, leftPad + labelHalf), width - rightPad - labelHalf);
   const rowHeight = 28;
-  const topY = 34;
+  const topY = 32;
   const axisY = topY + available.length * rowHeight + 10;
-  const svgH = axisY + 26;
+  const svgH = axisY + 24;
 
   return (
-    <div>
+    <div ref={containerRef} style={{ width: "100%" }}>
       {unavailable.length > 0 && (
         <div className="banner banner-warn" role="status" style={{ marginBottom: 10 }}>
           Unavailable interval level(s) not drawn:{" "}
@@ -89,10 +111,11 @@ function IntervalChart({ passport }: { passport: ValuationPassport }) {
       )}
       <svg
         viewBox={`0 0 ${width} ${svgH}`}
-        width="100%"
+        width={width}
+        height={svgH}
         role="img"
         aria-label="Nested uncertainty intervals on shared spread axis"
-        style={{ display: "block", overflow: "visible" }}
+        style={{ display: "block", width: "100%", height: "auto" }}
       >
         {/* Point label at top */}
         <text
@@ -142,7 +165,7 @@ function IntervalChart({ passport }: { passport: ValuationPassport }) {
             <g key={iv.level}>
               <text
                 x={leftPad - 8}
-                y={y + 14}
+                y={y + 15}
                 textAnchor="end"
                 fill="var(--text)"
                 fontSize="12"

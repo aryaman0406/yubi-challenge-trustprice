@@ -120,17 +120,19 @@ export default function StressLab({
               />
             </label>
 
-            <div className="field">
-              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                <input
-                  type="checkbox"
-                  checked={overrideStaleness}
-                  onChange={(e) => { invalidateResult(); setOverrideStaleness(e.target.checked); }}
-                />
-                Override staleness
-              </label>
-              <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                {overrideStaleness ? `Explicit override: ${stalenessDays} days` : "actual trade history"}
+            <label className="field">
+              <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span>
+                  Staleness: {overrideStaleness ? `Explicit override: ${stalenessDays} days` : "actual trade history"}
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 600, color: "var(--text)", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={overrideStaleness}
+                    onChange={(e) => { invalidateResult(); setOverrideStaleness(e.target.checked); }}
+                  />
+                  Override staleness
+                </span>
               </span>
               <input
                 type="range"
@@ -142,7 +144,7 @@ export default function StressLab({
                 aria-label="Staleness Override Days"
                 onChange={(e) => { invalidateResult(); setStalenessDays(Number(e.target.value)); }}
               />
-            </div>
+            </label>
           </div>
 
           <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 0 }}>
