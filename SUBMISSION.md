@@ -1,49 +1,62 @@
 Submission Header: Problem 2: Illiquid Asset Valuation & Uncertainty Calibration
-Candidate Name: [Full Name]
-Institution & Roll Identifier: [College Name | Roll Number]
+Candidate Name: Aryaman Garg
+Institution & Roll Identifier: VIT Bhopal University | 23BCE10871
 GitHub Repository Link: https://github.com/aryaman0406/yubi-challenge-trustprice
-Target Commit Hash: [Exact 7-to-40 character SHA]
+Target Commit Hash: 984eed7ded011b26f0f7c1733d522b063981b6dc
 
 ## 1. Problem Definition
-Illiquid corporate bonds trade infrequently with sparse, noisy prints while curves and ratings evolve. A valuation tool must estimate fair spread and clean/dirty price without look-ahead bias, quantify finite-sample uncertainty, and refuse to auto-quote when comparable evidence is stale, sparse, or out-of-distribution.
+Many corporate bonds rarely trade, so the last price may be old while curves and ratings keep moving. A useful tool must price them without peeking at the future, say how unsure it is, and decline to quote on weak evidence.
 
 ## 2. Solution Approach with Usecase
-1. **Launch**: Analyst runs `make run` (`http://localhost:8000`) or `cli.py evaluate-csv` on custom CSVs (`bonds`, `trades`, `curves`, `rating_events`, `batch`).
-2. **Valuate**: Engine computes a comparable baseline, refines via monotonic ML, scales conformal intervals, and emits a Valuation Passport (`QUOTE`, `QUOTE_WITH_CAUTION`, or `MANUAL_REVIEW`; `INDICATIVE_ONLY` when training data is limited).
-3. **Inspect**: Analyst reviews intervals, comparables, or `+300 bps` shocks.
-Trade-offs: `MANUAL_REVIEW` refuses `25.46%–43.00%` of unseen-seed trades to lower accepted MAE; `conformal_aci` trades wider 90% intervals (`95.48–123.30 bps`) for adaptivity over static conformal.
+TrustPrice is built around one idea: a valuation engine should know when it doesn't know.
+1. An analyst runs `make run` and opens `http://localhost:8000`, or values their own CSV files with `cli.py evaluate-csv`.
+2. The engine finds a comparable-bond baseline, refines it with a machine learning model, adds calibrated ranges, and returns a Valuation Passport: `QUOTE`, `QUOTE_WITH_CAUTION` or `MANUAL_REVIEW`. With too little training data, prices are marked `INDICATIVE_ONLY`.
+3. The analyst checks the ranges and comparables, or applies a shock such as `+300 bps`.
+
+Caution has a cost: on unseen seeds it refused `25.46%–43.00%` of trades to lower error on the rest.
 
 ## 3. User Interface Design
-The local React + TypeScript + Vite + Recharts UI (`http://localhost:8000`, zero external assets, dark/light toggle) has five screens: **Valuation Desk** (80/90/95% bands, decision, comparables), **Passport** (JSON, hashes, reasons), **Stress Lab** (non-mutating shock comparison), **Model Health** (MAE, coverage, refusal curves), and **CSV Upload** (batch validation, formula-injection protection).
+The React interface loads no external assets and offers light and dark themes and a one-column phone layout. It values `BOND-0005` on first load to show a refusal immediately and offers example buttons. Five views: **Valuation Desk** (decision, price, nested 80/90/95% chart, comparables), **Passport** (JSON, hashes, reasons), **Stress Lab** (before and after; staleness override is opt-in), **Model Health** (coverage and refusal curves) and **CSV Upload** (row errors, formula-injection protection).
 
 ## 4. System Architecture & Technical Approach
-- **Bond Math (`bonds/`)**: Schedules (`ACT/365F`, `30/360`, `ACT/ACT ISDA`), zero-curve interpolation, `dirty=sum(CF_i*exp(-(r(t_i)+s)*t_i))`, `scipy.optimize.brentq` spread inversion, duration, DV01.
-- **Data Structures**: Sorted per-date `TradeHistoryIndex` arrays and dict curve/rating lookups avoid DataFrame scans during walk-forward queries.
-- **ML (`models/`)**: Weighted-median comparable baseline + PAVA monotonicity, and `HistGradientBoostingRegressor` (`early_stopping=False`) for fast histogram-binned splits on tabular comparable features.
-- **Uncertainty (`uncertainty/`)**: OOF `SigmaEstimator`, normalized score `|y-yhat|/(sigma*staleness)`, rank `k=ceil((n+1)*(1-alpha))`, and ACI update `alpha_{t+1}=clip(alpha_t+gamma*(alpha-err_t),0.005,0.50)`.
+- **Bond math:** `ACT/365F`, `30/360` and `ACT/ACT ISDA` schedules, curve interpolation, `dirty=sum(CF_i*exp(-(r(t_i)+s)*t_i))`, spread solving with `scipy.optimize.brentq`, duration and DV01.
+- **Data structures:** sorted per-date trade arrays (`TradeHistoryIndex`) and dictionary lookups avoid repeated DataFrame scans.
+- **Models:** a weighted-median comparable baseline with rating monotonicity (PAVA), then `HistGradientBoostingRegressor` (`early_stopping=False`), which suits small tabular data.
+- **Uncertainty:** an out-of-fold error-scale model, score `|y-yhat|/(sigma*staleness)`, conformal rank `k=ceil((n+1)*(1-alpha))`, and adaptive conformal inference (ACI): `alpha_{t+1}=clip(alpha_t+gamma*(alpha-err_t),0.005,0.50)`.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-Tests establish: (1) point-spread rating monotonicity (`AAA<=...<=B`, PAVA) for baseline and ML point estimates (not claimed for interval bounds); (2) strict `<as_of_date` filtering in `TradeHistoryIndex` and ACI updates; (3) `null` bounds + `INSUFFICIENT_CALIBRATION` below `4/9/19` calibration trades (80/90/95%); (4) `LIMITED_TRAINING_DATA` + `MANUAL_REVIEW` when `n_train<4*min_samples_leaf` or raw train `std<1.0 bps`; (5) concurrent `/api/valuate` requests match serial outputs (`test_adversarial_concurrent_api_matches_serial`); (6) edge cases: `0/1` comparable, `+5000 bps` outlier, duplicates, matured bonds, stale/missing curves, malformed/oversized CSVs, 2022–2023 CSVs.
+Tests check that:
+1. Point spreads never improve as ratings worsen (`AAA<=...<=B`). This is not claimed for range bounds.
+2. Only trades strictly before the valuation date are used.
+3. Below `4/9/19` calibration trades (80/90/95%), bounds are `null` with `INSUFFICIENT_CALIBRATION`.
+4. If `n_train<4*min_samples_leaf` or training predictions vary by `std<1.0 bps`, the result is `LIMITED_TRAINING_DATA` and `MANUAL_REVIEW`.
+5. Concurrent API requests match serial results.
+6. Edge cases: zero or one comparable, `+5000 bps` outliers, duplicates, matured bonds, stale curves, and malformed or oversized CSVs.
 
 ## 6. Empirical Benchmarks & Performance Metrics
-Env: `Windows-10-10.0.26300-SP0`, 12 cores, `15.70 GB` RAM, Python `3.11.18`, `numpy 2.4.6`, `pandas 3.1.2`, `scipy 1.17.1`, `scikit-learn 1.9.1`, `fastapi 0.165.0`, `pydantic 2.14.4`. Synthetic market (`n_bonds=120`, 6-stream seeded trades/curves/ratings, stress window), 5 unseen seeds (`1001–1005`, `1,598–2,189` obs trades/seed; `docs/BENCHMARKS.md`):
+Machine: `Windows-10-10.0.26300-SP0`, 12 cores, `15.70 GB` RAM, Python `3.11.18`, `numpy 2.4.6`, `pandas 3.1.2`, `scipy 1.17.1`, `scikit-learn 1.9.1`, `fastapi 0.165.0`, `pydantic 2.14.4`. Data is synthetic (120 bonds), five unseen seeds `1001–1005` (`docs/BENCHMARKS.md`), measured before the final interface and cleanup commits and not re-run.
 
-| Metric | Mean | Min | Max |
-| --- | ---: | ---: | ---: |
-| Obs Base/ML MAE (bps) | 25.16/20.32 | 22.24/18.45 | 27.65/22.62 |
-| Truth Base/ML MAE (bps) | 30.76/23.48 | 26.72/20.96 | 34.63/26.73 |
-| Obs ACI Cov 80/90/95% (%) | 79.22/88.96/93.90 | 78.34/87.94/93.18 | 80.04/89.86/94.68 |
-| Obs Static/Quant 90% Cov (%) | 82.27/79.65 | 75.36/73.03 | 87.36/85.14 |
-| Obs 90% Winkler (Q/S/ACI) | 162.62/158.90/165.28 | 147.28/145.99/153.88 | 176.22/189.17/175.91 |
-| Refusal (%) / Err Red (bps) | 34.92/+5.15 | 25.46/+1.75 | 43.00/+8.83 |
+|Metric|Mean|Min|Max|
+|---|---:|---:|---:|
+|Observed MAE, base/ML (bps)|25.16/20.32|22.24/18.45|27.65/22.62|
+|Truth MAE, base/ML (bps)|30.76/23.48|26.72/20.96|34.63/26.73|
+|ACI coverage 80/90/95 (%)|79.22/88.96/93.90|78.34/87.94/93.18|80.04/89.86/94.68|
+|90% coverage, static/quantile (%)|82.27/79.65|75.36/73.03|87.36/85.14|
+|90% Winkler, quantile/static/ACI|162.62/158.90/165.28|147.28/145.99/153.88|176.22/189.17/175.91|
+|Refusal (%) / error gain (bps)|34.92/+5.15|25.46/+1.75|43.00/+8.83|
 
-Latency (`seed=42`, 200 calls post-warmup): in-process `p50=8.42/p95=12.82/p99=13.71 ms`; HTTP `TestClient` `p50=13.21/p95=17.80/p99=18.97 ms`; 500-row batch `120.8 bonds/sec`. All 58 pytest tests pass.
+Latency (seed 42, 200 warm calls): in-process `p50/p95/p99 = 8.42/12.82/13.71 ms`; HTTP test client `13.21/17.80/18.97 ms`; 500-row batch `120.8 bonds/sec`. All 59 tests pass.
 
 ## 7. Trade-Off Analysis & Scalability Limits
-Trade-offs: training once into a startup artifact (`load_or_build`: fast requests, slower startup, no live retraining); recomputing comparables across the 6-rating ladder (point-spread rating consistency, higher build cost). ACI gets closest to nominal coverage but has the worst mean 90% Winkler score on fresh seeds (165.28 vs quantile 162.62, static 158.90). Limits: synthetic data; observed ACI coverage (`79.22%/88.96%/93.90%`) is slightly below nominal with no guarantee under regime shift (`alpha_t` oscillates under stress); `seed 1001` `during_stress` refusal (`92.0%`) scored `-6.70 bps` vs random; ML lost to baseline on `seed 1004` `truth/semi_liquid` (`22.58>22.09 bps`). Scaling (`seed=42`, `cProfile`+`tracemalloc`): `1x` (`n=120`) `152.75s` (`93.74s` uninstrumented), `2x` (`n=240`) `448.27s` (`3.01x` build); `4x` (`n=480`) and `10x` (`n=1200`) hit the 30-min cap (`INCOMPLETE`). Bottleneck: `baseline.predict_ladder` (`72.2%->83.3%` of build, `3.47x`, `O(N_queries x N_window)`). Two-point `10x` extrapolation (NOT measured): `~5502s` (`91.7m`) instrumented build. Untested remediation: hoist `_base_weights`, vectorize 6-rung weighted median, share `(N,6,F)` features.
+- Training once at startup keeps requests fast but prevents live retraining.
+- ACI comes closest to target coverage, yet falls slightly short, has the worst average 90% Winkler score, and guarantees nothing under regime shifts.
+- Refusal can hurt: during stress on seed `1001` it refused `92.0%` and did `6.70 bps` worse than random. ML also lost to the baseline on seed `1004` semi-liquid truth (`22.58` vs `22.09 bps`).
+- Scaling: with profiling on, `120` bonds took `152.75s` (`93.74s` without) and `240` took `448.27s`. Runs at `480` and `1200` hit the 30-minute cap. The bottleneck is comparable search (`O(N_queries x N_window)`). An unmeasured two-point extrapolation for `1200` bonds is `~5502s`. I would first test vectorising the weighted median.
+- Demo data ends `2025-12-30`; later dates are rejected because no curve exists.
 
 ## 8. AI Assistance Audit Log (Mandatory)
-Tools: **Google Antigravity** (`[EXACT MODEL NAME(S) SHOWN IN ANTIGRAVITY]`) for implementation, testing, benchmarking; **Claude Sonnet 5.5** for planning, prompts, review. Flaws fixed (`docs/AI_LOG.md`):
-1. **Static conformal look-ahead**: `valuate()` allowed `conformal_static` on `<DEFAULT_CAL_END_DATE` (`2025-07-14`), leaking future outcomes; fixed by rejecting `as_of_date<cal_end_date`.
-2. **ACI same-day look-ahead**: `build_from_seed()` updated `aci_updater` on `2025-12-30` trades, making all 107 active bonds `MANUAL_REVIEW`; restricting updates to `d<aci_state_date` yielded `25 QUOTE`, `26 QUOTE_WITH_CAUTION`, `56 MANUAL_REVIEW`.
-3. **Unverified leaf claim**: Diagnostics disproved the claim that `min_samples_leaf=20` caused constant output (`best_params` used `15`, allowing 1 split on 36 rows), leading to the `4*min_samples_leaf` rule.
+I used **Google Antigravity** for implementation, testing and benchmarking, and **Claude Sonnet 5.5** for planning, prompts and review. Real AI flaws (`docs/AI_LOG.md`):
+1. **Look-ahead in static conformal:** dates before `2025-07-14` could use future outcomes. Such dates are now rejected.
+2. **Same-day leak in ACI:** same-day trades updated the state, pushing all 107 active bonds into `MANUAL_REVIEW`. Using only earlier days gave `25/26/56` quote/caution/review.
+3. **Unverified explanation:** AI blamed constant predictions on `min_samples_leaf=20`; the actual value was `15`. This led to the `4*min_samples_leaf` rule.
+4. **Misleading interface:** old prices stayed visible after a rejection, and Stress Lab silently overrode staleness. Manual testing exposed both.

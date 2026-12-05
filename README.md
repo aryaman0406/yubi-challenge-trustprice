@@ -27,18 +27,24 @@ make run
 
 This builds the multi-stage Docker image, runs `python -m trustprice.eval_sample` (`seed=42`), and serves the API and UI on `http://localhost:8000`. In GitHub Actions CI (`ubuntu-24.04`), the uncached `make run` + `eval_sample` + health-check step is gated at `<= 180s` (observed full CI workflows ran in `1m 1s`–`2m 42s`, including tests).
 
-The `http://localhost:8000` UI provides five views with dark/light mode:
-- **Valuation Desk**: single-bond pricing, interval bands (`80%`/`90%`/`95%`), decision badge, and comparable trades.
-- **Passport**: full auditable valuation passport JSON, hashes, and reason codes.
-- **Stress Lab**: non-mutating spread shock (`+300 bps` / custom) comparison with stated assumptions.
+The `http://localhost:8000` UI (one-line pitch: *"A bond valuation engine that knows when it doesn't know."*) provides five views with light/dark themes:
+- **Valuation Desk**: desktop two-column layout (compact left input panel, right results workspace; single column at `440px`), one-time initial auto-valuation of `BOND-0005`, quick example buttons (`BOND-0001`, `BOND-0005`, `BOND-0006`), custom bond form, decision banner, shared-axis nested `80%`/`90%`/`95%` SVG interval chart, risk metrics, and comparable trades.
+- **Passport**: full auditable valuation passport JSON, hashes, reason codes, and JSON download (desk inputs and passport persist across tab switches).
+- **Stress Lab**: non-mutating spread shock (`+300 bps` / custom) and rating downgrade comparison with opt-in `"Override staleness"` checkbox (off by default, showing `"actual trade history"`).
 - **Model Health**: walk-forward accuracy, coverage, and refusal summaries.
-- **CSV Upload**: batch valuation with row-level validation and CSV formula-injection protection.
+- **CSV Upload**: batch valuation with red (`0` processed), amber (partial errors), and green (all succeeded) status banners, `YYYY-MM-DD` date guidance, row-level validation, and CSV formula-injection protection.
 
 ## Testing, Benchmarks & Custom CSV Commands
 
 - **Run the test suite in Docker**:
   ```bash
   make test
+  ```
+- **Local testing without Docker** (install pinned hashes, build the UI **before** running `pytest` because `tests/test_health.py` expects `src/web/dist`):
+  ```bash
+  pip install --require-hashes -r requirements.lock
+  cd src/web && npm ci && npm run build && cd ../..
+  PYTHONPATH=src pytest -v
   ```
 - **Run the full benchmark suite in Docker** *(warning: `make bench` can take longer than 30 minutes due to 5-seed evaluation plus scale profiling, and is not part of `make run`)*:
   ```bash
@@ -60,8 +66,13 @@ The `http://localhost:8000` UI provides five views with dark/light mode:
 
 ## Limitations
 
-- **Synthetic demonstration data**: Default models, calibration, and benchmarks use a synthetic bond market rather than live market feeds.
+- **Synthetic demonstration data**: Default models, calibration, and benchmarks use a synthetic bond market rather than live market feeds. The synthetic demo data ends on `2025-12-30`, so later as-of dates are rejected; the web UI cannot value bonds as of today.
 - **Observed ACI coverage slightly below target on fresh seeds**: Across 5 unseen seeds (`1001`–`1005`), observed-trade `conformal_aci` 90% coverage ranged from `87.94%` to `89.86%` (mean `88.96%`). Coverage is not guaranteed under abrupt regime shifts, and ACI `alpha_t` can oscillate (`alpha_t` instability) during/after stress.
 - **Refusal under stress**: On `seed 1001` `during_stress`, `92.00%` refusal yielded `-6.70 bps` error reduction vs. random refusal (worse than random on the small remaining accepted slice).
 - **ML vs. baseline**: On `seed 1004` `truth/semi_liquid`, ML MAE (`22.58 bps`) lost to the matrix baseline (`22.09 bps`).
 - **Scaling bottleneck**: `predict_ladder` scales superlinearly (`3.47x` from `1x` to `2x`, `n_bonds=120 -> 240` under `cProfile` + `tracemalloc`); `4x` (`n_bonds=480`) and `10x` (`n_bonds=1200`) builds exceeded the 30-minute cap and were marked `INCOMPLETE` in `docs/BENCHMARKS.md`.
+- **API & validation limits**:
+  - `POST /api/valuate` serves only `conformal_aci` and `conformal_static` (`method="quantile"` returns HTTP `400`).
+  - A synchronous `/api/batch` upload near the `5,000`-row limit took ~`42s` on a local laptop.
+  - `POST /api/batch` returns HTTP `200` with `processed_count: 0` and row-level `errors` entries for empty or wrong-header CSVs.
+  - `BondSpec` requires `coupon_rate >= 0` with no upper bound.
