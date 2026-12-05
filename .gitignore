@@ -35,3 +35,6 @@ build/
 
 # Attached build plan PDF
 *.pdf
+
+# Local agent rules
+.agents/

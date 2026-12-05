@@ -28,7 +28,6 @@ from trustprice.data.splits import (
     STRESS_START_DAY_IDX,
     TOTAL_DAYS,
     TRAIN_END_DAY_IDX,
-    get_point_in_time_rating,
 )
 
 CURVE_TENORS: tuple[float, ...] = (0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0)

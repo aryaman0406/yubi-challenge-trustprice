@@ -7,7 +7,6 @@ from datetime import date
 
 import numpy as np
 import pandas as pd
-from sklearn.isotonic import IsotonicRegression
 
 from trustprice.data.schema import VALID_RATINGS
 from trustprice.models.features import SECTOR_TO_INT, TradeHistoryIndex

@@ -15,7 +15,6 @@ from trustprice.bonds.curve import ZeroCurve
 from trustprice.bonds.pricing import SPREAD_BRACKET_MAX_BPS, SPREAD_BRACKET_MIN_BPS, price_from_spread
 from trustprice.bonds.schedule import BondSpec
 from trustprice.data.schema import VALID_RATINGS
-from trustprice.models.baseline import MatrixBaselineModel
 from trustprice.models.features import FEATURE_COLUMNS, TradeHistoryIndex
 from trustprice.models.ml_model import BondQuery, MonotonicSpreadModel, _build_ladder_features_for_query
 

@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 
-from trustprice.models.features import FEATURE_COLUMNS, TradeHistoryIndex
-from trustprice.models.ml_model import BondQuery, MatrixBaselineModel, _build_training_matrix
+from trustprice.models.features import TradeHistoryIndex
+from trustprice.models.ml_model import MatrixBaselineModel, _build_training_matrix
 from trustprice.uncertainty.conformal import COVERAGE_LEVELS
 
 

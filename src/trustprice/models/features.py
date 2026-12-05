@@ -13,7 +13,7 @@ from trustprice.bonds.curve import ZeroCurve
 from trustprice.bonds.daycount import DayCountConvention
 from trustprice.bonds.pricing import spread_from_price
 from trustprice.bonds.schedule import BondSpec, BondType
-from trustprice.data.schema import RATING_TO_INT, VALID_RATINGS, VALID_SECTORS, MarketDataset
+from trustprice.data.schema import RATING_TO_INT, VALID_SECTORS, MarketDataset
 
 SECTOR_TO_INT: dict[str, int] = {s: i for i, s in enumerate(VALID_SECTORS)}
 BOND_TYPE_TO_INT: dict[str, int] = {"fixed": 0, "zero": 1, "amortising": 2}

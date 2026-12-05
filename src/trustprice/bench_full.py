@@ -30,7 +30,6 @@ from trustprice.api.service import TrustPriceEngine
 from trustprice.data.splits import DEFAULT_CAL_END_DATE, DEFAULT_TRAIN_END_DATE
 from trustprice.data.synthetic import generate_synthetic_market
 from trustprice.models import evaluate_spread_models
-from trustprice.uncertainty.conformal import COVERAGE_LEVELS
 
 NEW_SEEDS: tuple[int, ...] = (1001, 1002, 1003, 1004, 1005)
 PRIOR_SEEDS: tuple[int, ...] = (42, 101, 202, 303)
