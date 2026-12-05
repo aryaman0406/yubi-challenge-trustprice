@@ -94,11 +94,19 @@ export default function ModelHealth({ health }: { health: ModelHealthResponse | 
           <div style={{ width: "100%", height: 260 }}>
             <ResponsiveContainer>
               <BarChart data={periodChartData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="group" />
-                <YAxis domain={[0, 100]} unit="%" />
-                <Tooltip />
-                <Legend />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="group" tick={{ fill: "var(--text-muted)", fontSize: 12 }} stroke="var(--border)" />
+                <YAxis domain={[0, 100]} unit="%" tick={{ fill: "var(--text-muted)", fontSize: 12 }} stroke="var(--border)" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--surface)",
+                    borderColor: "var(--border)",
+                    color: "var(--text)",
+                    borderRadius: 6,
+                  }}
+                  cursor={{ fill: "var(--surface-alt)", opacity: 0.5 }}
+                />
+                <Legend wrapperStyle={{ color: "var(--text)" }} />
                 <ReferenceLine y={level * 100} stroke="#dc2626" strokeDasharray="4 4" />
                 <Bar dataKey="quantile" name="Quantile" fill="#94a3b8" />
                 <Bar dataKey="conformal_static" name="Static Conformal" fill="#f59e0b" />
@@ -113,12 +121,25 @@ export default function ModelHealth({ health }: { health: ModelHealthResponse | 
           <div style={{ width: "100%", height: 260 }}>
             <ResponsiveContainer>
               <LineChart data={health.refusal_curve}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="refusal_rate" tickFormatter={(v) => `${Math.round(Number(v) * 100)}%`} />
-                <YAxis yAxisId="left" />
-                <YAxis yAxisId="right" orientation="right" domain={[0, 1]} />
-                <Tooltip />
-                <Legend />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis
+                  dataKey="refusal_rate"
+                  tickFormatter={(v) => `${Math.round(Number(v) * 100)}%`}
+                  tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                  stroke="var(--border)"
+                />
+                <YAxis yAxisId="left" tick={{ fill: "var(--text-muted)", fontSize: 12 }} stroke="var(--border)" />
+                <YAxis yAxisId="right" orientation="right" domain={[0, 1]} tick={{ fill: "var(--text-muted)", fontSize: 12 }} stroke="var(--border)" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--surface)",
+                    borderColor: "var(--border)",
+                    color: "var(--text)",
+                    borderRadius: 6,
+                  }}
+                  cursor={{ stroke: "var(--text-muted)", strokeDasharray: "3 3" }}
+                />
+                <Legend wrapperStyle={{ color: "var(--text)" }} />
                 <Line yAxisId="left" type="monotone" dataKey="accepted_mae" name="Accepted MAE (bps)" stroke="#2563eb" strokeWidth={2} />
                 <Line yAxisId="right" type="monotone" dataKey="accepted_cov90" name="Accepted Cov90" stroke="#16a34a" strokeWidth={2} />
               </LineChart>

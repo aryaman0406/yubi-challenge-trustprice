@@ -74,7 +74,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <h1>TrustPrice</h1>
-          <p>Illiquid Fixed-Income Valuation &amp; Conformal Uncertainty Desk</p>
+          <p>A bond valuation engine that knows when it doesn&apos;t know.</p>
         </div>
 
         <div className="topbar-controls">
@@ -123,19 +123,47 @@ export default function App() {
         ))}
       </nav>
 
-      <main id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === "desk" && (
+      <main>
+        <div
+          id="panel-desk"
+          role="tabpanel"
+          aria-labelledby="tab-desk"
+          style={{ display: tab === "desk" ? "block" : "none" }}
+        >
           <ValuationDesk
             bonds={bonds}
             defaultAsOfDate={defaultAsOfDate}
+            bootReady={!bootLoading && bonds.length > 0}
             passport={passport}
             onPassportChange={setPassport}
           />
+        </div>
+        {tab === "passport" && (
+          <div id="panel-passport" role="tabpanel" aria-labelledby="tab-passport">
+            <PassportView passport={passport} />
+          </div>
         )}
-        {tab === "passport" && <PassportView passport={passport} />}
-        {tab === "stress" && <StressLab bonds={bonds} defaultAsOfDate={defaultAsOfDate} />}
-        {tab === "health" && <ModelHealth health={modelHealth} />}
-        {tab === "csv" && <CsvUpload defaultAsOfDate={defaultAsOfDate} />}
+        <div
+          id="panel-stress"
+          role="tabpanel"
+          aria-labelledby="tab-stress"
+          style={{ display: tab === "stress" ? "block" : "none" }}
+        >
+          <StressLab bonds={bonds} defaultAsOfDate={defaultAsOfDate} />
+        </div>
+        {tab === "health" && (
+          <div id="panel-health" role="tabpanel" aria-labelledby="tab-health">
+            <ModelHealth health={modelHealth} />
+          </div>
+        )}
+        <div
+          id="panel-csv"
+          role="tabpanel"
+          aria-labelledby="tab-csv"
+          style={{ display: tab === "csv" ? "block" : "none" }}
+        >
+          <CsvUpload defaultAsOfDate={defaultAsOfDate} />
+        </div>
       </main>
     </div>
   );
